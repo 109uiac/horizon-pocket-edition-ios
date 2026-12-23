@@ -17,9 +17,7 @@ use super::Dim;
 use super::native_shaders::{
     PackValidation, RefusalSignature, linear_frame_switch, refused_entry, remember_outcome,
 };
-use super::shader_packs::{
-    WorldTags, active_pack, dev_pack, served_hdr,
-};
+use super::shader_packs::{WorldTags, active_pack, dev_pack, served_hdr};
 #[cfg(any(test, feature = "test-support"))]
 use super::shader_packs::{is_native_name, picked_pack};
 use std::sync::{Arc, atomic::Ordering};

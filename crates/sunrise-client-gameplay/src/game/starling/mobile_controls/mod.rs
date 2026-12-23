@@ -2659,7 +2659,10 @@ impl crate::game::ClientGame<'_> {
             }
             Class::Cake | Class::CandleCake => {
                 lp.common.pl.creative
-                    || lp.common.pl.player
+                    || lp
+                        .common
+                        .pl
+                        .player
                         .as_ref()
                         .is_some_and(|p| p.health.food.food < 20)
             }
@@ -2765,25 +2768,25 @@ mod action_key_screen_tests {
     fn an_action_button_presses_no_key_on_the_settings() {
         mod_platform::testing::with_mods(Vec::new().into(), || {
             with_client_game(|game| {
-            game.with_here(|game, lp| {
-                game.client.title.0 = None;
-                game.client.screen = Screen::Options;
-                game.android_dispatch_custom_token(lp, "action:key.jump", true);
-                game.android_dispatch_custom_token(lp, "action:key.jump", false);
-                assert!(
-                    game.client.touch.pending_keys.is_empty(),
-                    "Jump's key went to the settings: {:?}",
-                    game.client.touch.pending_keys
-                );
-                game.client.screen = Screen::Inventory;
-                game.android_dispatch_custom_token(lp, "action:key.hotbar.1", true);
-                game.android_dispatch_custom_token(lp, "action:key.hotbar.1", false);
-                assert_eq!(
-                    game.client.touch.pending_keys,
-                    vec![(KeyCode::Digit1, "down"), (KeyCode::Digit1, "up")],
-                    "a hotbar button over an inventory"
-                );
-            });
+                game.with_here(|game, lp| {
+                    game.client.title.0 = None;
+                    game.client.screen = Screen::Options;
+                    game.android_dispatch_custom_token(lp, "action:key.jump", true);
+                    game.android_dispatch_custom_token(lp, "action:key.jump", false);
+                    assert!(
+                        game.client.touch.pending_keys.is_empty(),
+                        "Jump's key went to the settings: {:?}",
+                        game.client.touch.pending_keys
+                    );
+                    game.client.screen = Screen::Inventory;
+                    game.android_dispatch_custom_token(lp, "action:key.hotbar.1", true);
+                    game.android_dispatch_custom_token(lp, "action:key.hotbar.1", false);
+                    assert_eq!(
+                        game.client.touch.pending_keys,
+                        vec![(KeyCode::Digit1, "down"), (KeyCode::Digit1, "up")],
+                        "a hotbar button over an inventory"
+                    );
+                });
             });
         });
     }
@@ -2791,6 +2794,7 @@ mod action_key_screen_tests {
 
 #[cfg(test)]
 mod hold_use_tests {
+    use super::*;
     use crate::game::native_entity_refs::tests::with_client_game;
     use sunrise_client::items::ItemStack;
 
@@ -2802,20 +2806,22 @@ mod hold_use_tests {
     fn a_hold_never_raises_a_shield() {
         mod_platform::testing::with_mods(Vec::new().into(), || {
             with_client_game(|game| {
-            game.with_here(|game, lp| {
-                let slot = game.held_slot(&lp.common);
-                assert!(game.pick(lp).is_none(), "nothing aimed at");
-                lp.common.pl.offhand = Some(ItemStack::new("minecraft:shield", 1));
-                assert!(!game.mobile_hold_uses_item(lp), "a shield in the offhand");
-                lp.common.pl.offhand = None;
-                *game.stack_in_mut(&mut lp.common, slot) = Some(ItemStack::new("minecraft:shield", 1));
-                assert!(!game.mobile_hold_uses_item(lp), "a shield in the main hand");
-                *game.stack_in_mut(&mut lp.common, slot) = Some(ItemStack::new("minecraft:apple", 1));
-                assert!(game.mobile_hold_uses_item(lp), "food in the main hand");
-                *game.stack_in_mut(&mut lp.common, slot) = None;
-                lp.common.pl.offhand = Some(ItemStack::new("minecraft:apple", 1));
-                assert!(game.mobile_hold_uses_item(lp), "food in the offhand");
-            });
+                game.with_here(|game, lp| {
+                    let slot = game.held_slot(&lp.common);
+                    assert!(game.pick(lp).is_none(), "nothing aimed at");
+                    lp.common.pl.offhand = Some(ItemStack::new("minecraft:shield", 1));
+                    assert!(!game.mobile_hold_uses_item(lp), "a shield in the offhand");
+                    lp.common.pl.offhand = None;
+                    *game.stack_in_mut(&mut lp.common, slot) =
+                        Some(ItemStack::new("minecraft:shield", 1));
+                    assert!(!game.mobile_hold_uses_item(lp), "a shield in the main hand");
+                    *game.stack_in_mut(&mut lp.common, slot) =
+                        Some(ItemStack::new("minecraft:apple", 1));
+                    assert!(game.mobile_hold_uses_item(lp), "food in the main hand");
+                    *game.stack_in_mut(&mut lp.common, slot) = None;
+                    lp.common.pl.offhand = Some(ItemStack::new("minecraft:apple", 1));
+                    assert!(game.mobile_hold_uses_item(lp), "food in the offhand");
+                });
             });
         });
     }
@@ -2834,21 +2840,24 @@ mod menu_button_drag_tests {
     fn a_touch_buttons_press_in_an_inventory_is_held_until_its_release() {
         mod_platform::testing::with_mods(Vec::new().into(), || {
             with_client_game(|game| {
-            game.with_here(|game, lp| {
-                game.client.screen = Screen::Inventory;
-                game.android_custom_mouse(lp, MouseButton::Left, true).unwrap();
-                assert!(game.client.physical_buttons.contains(&MouseButton::Left));
-                assert_eq!(game.client.drag_button, Some(MouseButton::Left));
-                game.android_custom_mouse(lp, MouseButton::Left, false).unwrap();
-                assert!(!game.client.physical_buttons.contains(&MouseButton::Left));
-                assert_eq!(game.client.drag_button, None);
-                // The inventory closed under the held button: its release in play lets go too.
-                game.android_custom_mouse(lp, MouseButton::Left, true).unwrap();
-                game.client.screen = Screen::Playing;
-                let _ = game.android_custom_mouse(lp, MouseButton::Left, false);
-                assert!(!game.client.physical_buttons.contains(&MouseButton::Left));
-                assert_eq!(game.client.drag_button, None);
-            });
+                game.with_here(|game, lp| {
+                    game.client.screen = Screen::Inventory;
+                    game.android_custom_mouse(lp, MouseButton::Left, true)
+                        .unwrap();
+                    assert!(game.client.physical_buttons.contains(&MouseButton::Left));
+                    assert_eq!(game.client.drag_button, Some(MouseButton::Left));
+                    game.android_custom_mouse(lp, MouseButton::Left, false)
+                        .unwrap();
+                    assert!(!game.client.physical_buttons.contains(&MouseButton::Left));
+                    assert_eq!(game.client.drag_button, None);
+                    // The inventory closed under the held button: its release in play lets go too.
+                    game.android_custom_mouse(lp, MouseButton::Left, true)
+                        .unwrap();
+                    game.client.screen = Screen::Playing;
+                    let _ = game.android_custom_mouse(lp, MouseButton::Left, false);
+                    assert!(!game.client.physical_buttons.contains(&MouseButton::Left));
+                    assert_eq!(game.client.drag_button, None);
+                });
             });
         });
     }

@@ -175,23 +175,23 @@ mod tests {
     fn the_inventory_tab_takes_the_crafting_result() {
         crate::game::client_side::native_entity_refs::tests::with_client_game(|game| {
             game.with_here(|game, lp| {
-            game.client.screen = Screen::Creative;
-            let creative = &mut game.client.creative_screen.0;
-            let inventory = creative
-                .tab_headers()
-                .iter()
-                .position(|tab| tab.inventory)
-                .unwrap();
-            creative.select(inventory);
-            lp.common.pl.craft_size = 2;
-            lp.common.pl.craft_grid[0] = Some(ItemStack::new("minecraft:oak_log", 1));
-            let pickup = sunrise_sim::menu::Input::Pickup;
-            assert!(game.click_open_inventory(lp, Some(200), 0, pickup));
-            assert_eq!(
-                lp.common.pl.carried,
-                Some(ItemStack::new("minecraft:oak_planks", 4))
-            );
-            assert_eq!(lp.common.pl.craft_grid[0], None);
+                game.client.screen = Screen::Creative;
+                let creative = &mut game.client.creative_screen.0;
+                let inventory = creative
+                    .tab_headers()
+                    .iter()
+                    .position(|tab| tab.inventory)
+                    .unwrap();
+                creative.select(inventory);
+                lp.common.pl.craft_size = 2;
+                lp.common.pl.craft_grid[0] = Some(ItemStack::new("minecraft:oak_log", 1));
+                let pickup = sunrise_sim::menu::Input::Pickup;
+                assert!(game.click_open_inventory(lp, Some(200), 0, pickup));
+                assert_eq!(
+                    lp.common.pl.carried,
+                    Some(ItemStack::new("minecraft:oak_planks", 4))
+                );
+                assert_eq!(lp.common.pl.craft_grid[0], None);
             });
         });
     }

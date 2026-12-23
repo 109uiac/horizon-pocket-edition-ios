@@ -155,7 +155,7 @@ fn an_extras_build_applies_both_files() {
     assert!(sunrise_client_render::options_ui::sunrise_extras());
     let dir = tempfile::tempdir().unwrap();
     game_folder(dir.path());
-    let mut settings = Settings::load(&dir.path().join("options.txt"));
+    let settings = Settings::load(&dir.path().join("options.txt"));
     let e = &settings.extras;
     assert!(e.dynamic_lights && e.hide_block_particles && e.pregen && e.own_name_tag);
     assert_eq!(e.shader_pack_key, "key.keyboard.j");

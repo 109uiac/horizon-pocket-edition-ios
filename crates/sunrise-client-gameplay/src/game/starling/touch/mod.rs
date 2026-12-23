@@ -997,6 +997,8 @@ impl crate::game::ClientGame<'_> {
         if self.mobile_back_key(lp, event) {
             return true;
         }
+        #[cfg(not(target_os = "android"))]
+        let _ = lp;
         if event.logical_key != Key::Named(NamedKey::BrowserBack) {
             return false;
         }
@@ -1255,6 +1257,8 @@ impl crate::game::ClientGame<'_> {
             #[cfg(target_os = "android")]
             self.touch_request_keyboard(lp);
         }
+        #[cfg(not(target_os = "android"))]
+        let _ = lp;
     }
 
     pub(super) fn widget_text_focused(&self) -> bool {

@@ -128,22 +128,6 @@ fn a_vanilla_build_applies_no_sunrise_setting_and_keeps_their_files() {
     );
     assert_eq!(settings.mods.keys["examplemod"]["zoom"], "key.keyboard.z");
     assert_eq!(settings.fov, 80.0, "options.txt is still read");
-    assert_eq!(
-        settings.sunrise.api,
-        GraphicsApi::Vulkan,
-        "vanilla's backend choice is options.txt's"
-    );
-    // Even with a renderer-controls mod linked, no override takes effect and no pack runs.
-    settings.apply_render_override_gate(true);
-    assert!(!settings.render_overrides_active);
-    let mut expected = Graphics::default();
-    expected.api = GraphicsApi::Vulkan;
-    assert_eq!(settings.sunrise, expected, "a graphics key took effect");
-    assert_eq!(settings.sunrise.shader_pack, "", "a shader pack runs");
-    // A picked pack that reached the saved state is dropped too.
-    let mut saved = every_graphic_changed();
-    saved.api = GraphicsApi::Vulkan;
-    assert_eq!(Graphics::vanilla_effective(&saved).shader_pack, "");
     unchanged(dir.path(), &files, "by loading");
     // A mod key the player rebinds is saved; the Extras' and the graphics files stay as they are.
     settings
@@ -178,8 +162,7 @@ fn an_extras_build_applies_both_files() {
     assert_eq!(e.music_off, ["minecraft:music.menu"]);
     assert_eq!(*e, Extras::parse(&every_extra_changed()));
     assert!(settings.mods.enabled.contains("examplemod"));
-    // With a renderer-controls mod the saved graphics apply; without one only vanilla's fields and the pack stay.
-    settings.apply_render_override_gate(true);
+    // Starling keeps the graphics screen built in: the saved graphics always apply, with no mod to ask.
     let g = &settings.sunrise;
     let changed = every_graphic_changed();
     assert_eq!(
@@ -191,7 +174,4 @@ fn an_extras_build_applies_both_files() {
         (GraphicsApi::Dx12, "pack.zip")
     );
     assert_eq!(g.hdr, HdrMode::On, "HDR Output did not apply");
-    settings.apply_render_override_gate(false);
-    assert_eq!(settings.sunrise.shader_pack, "pack.zip");
-    assert_eq!(settings.sunrise.taa, Graphics::default().taa);
 }

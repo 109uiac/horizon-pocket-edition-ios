@@ -153,11 +153,11 @@ fn mod_raycasts_hit_loaded_blocks_only_with_far_terrain_on_or_off() {
             game.worker_context(),
         ));
         assert_eq!(
-            game.view_hit(),
+            game.view_hit(lp),
             Some(without.clone()),
             "far terrain changes nothing"
         );
-        assert_eq!(game.raycast(8.0), Some(without.1));
+        assert_eq!(game.raycast(lp, 8.0), Some(without.1));
 
         // Over a chunk that isn't loaded, far terrain or not, there is nothing to hit.
         at(game, lp, 40.5);

@@ -325,7 +325,7 @@ fn late_clear_removes_native_particle_lights_at_the_frame_consumer() {
     } else {
         ClearAt::Model
     };
-    with_frame_scene(|game, at, calls| {
+    with_frame_scene(|game, lp, at, calls| {
         let manifest = br#"schema = 1
 id = "particle_frame"
 name = "Particle Frame"
@@ -365,7 +365,7 @@ color = [0.0, 1.0, 0.0]
             )))
             .unwrap();
         let mut baseline = None;
-        game.render_with(|_, frame| {
+        game.render_with(lp, |_, frame| {
             assert_eq!(frame.colored_lights.len(), 2, "item and mod light");
             assert!(
                 frame
@@ -384,8 +384,8 @@ color = [0.0, 1.0, 0.0]
         })
         .unwrap();
         let baseline = baseline.unwrap();
-        add_frame_particles(game);
-        game.render_with(|_, frame| {
+        add_frame_particles(game, lp);
+        game.render_with(lp, |_, frame| {
             assert_eq!(
                 frame.colored_lights.len(),
                 sunrise_client::dynamic_light::MAX
@@ -401,7 +401,7 @@ color = [0.0, 1.0, 0.0]
         })
         .unwrap();
         *at.lock().unwrap() = clear_at;
-        game.render_with(|_, frame| {
+        game.render_with(lp, |_, frame| {
             assert_eq!(calls.load(std::sync::atomic::Ordering::Relaxed), 1);
             assert_eq!(
                 frame.colored_lights, baseline.1,

@@ -1,5 +1,6 @@
 use super::*;
 use std::process::Command;
+#[cfg(target_os = "linux")]
 use std::sync::PoisonError;
 
 const CHILD_ENV: &str = "SUNRISE_TEST_STARTUP_GPU_ENV_CHILD";
@@ -30,6 +31,7 @@ fn startup_capture_ignores_inherited_gpu_pass_and_detail_env_vars() {
         return;
     }
 
+    #[cfg(target_os = "linux")]
     let _sampled_lock = crate::perf_types::SAMPLED_TESTS
         .lock()
         .unwrap_or_else(PoisonError::into_inner);

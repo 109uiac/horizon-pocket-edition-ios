@@ -247,7 +247,8 @@ fn movement_input_disabled_listener_keeps_vanilla_keys() {
 fn free_direction_moves_where_the_stick_points() {
     mod_platform::testing::with_mods(Vec::new().into(), || {
         with_client_game(|game| {
-            let server = connect(game);
+            game.with_here(|game, lp| {
+            let server = connect(game, lp);
             game.set_last_connection_for_tests(Some(sunrise_hooks::connection::Server::new(
                 "example.test",
                 "movement-client",
@@ -256,19 +257,19 @@ fn free_direction_moves_where_the_stick_points() {
             game.client.settings.controller.enabled = false;
             game.client.settings.controller.server_stick =
                 sunrise_client::gamepad::ServerStick::Free;
-            reset_player(game, 20);
-            game.yaw = 0.0;
+            reset_player(game, lp, 20);
+            lp.common.pl.yaw = 0.0;
             // The touch stick held straight back, the view facing south (+z).
             game.client.pad.touch_stick([0.0, -1.0]);
-            tick(game);
-            let player = game.player.as_ref().unwrap();
+            tick(game, lp);
+            let player = lp.common.pl.player.as_ref().unwrap();
             assert!(
                 player.position.z < 8.0,
                 "moved north, the stick's way: {:?}",
                 player.position
             );
             assert!((player.position.x - 8.0).abs() < 1.0e-6);
-            assert_eq!(game.yaw, 0.0, "the view stays");
+            assert_eq!(lp.common.pl.yaw, 0.0, "the view stays");
             assert_eq!(
                 game.client.remote.as_ref().unwrap().last_input,
                 1,
@@ -276,6 +277,7 @@ fn free_direction_moves_where_the_stick_points() {
             );
             game.client.pad.touch_stick([0.0, 0.0]);
             server.shutdown();
+            });
         });
     });
 }
@@ -300,23 +302,25 @@ fn a_mods_stick_moves_as_the_server_mode_says() {
     let mods = vec![mod_api::ModEntry::new("stick", Box::new(Stick))];
     mod_platform::testing::with_mods(mods.into(), || {
         with_client_game(|game| {
+            game.with_here(|game, lp| {
             use sunrise_client::gamepad::ServerStick;
-            let server = connect(game);
+            let server = connect(game, lp);
             game.set_last_connection_for_tests(Some(sunrise_hooks::connection::Server::new(
                 "example.test",
                 "movement-client",
                 false,
             )));
             game.client.settings.controller.server_stick = ServerStick::Analog;
-            reset_player(game, 20);
-            tick(game);
-            assert_eq!(game.player.as_ref().unwrap().move_vector, [0.1, 0.7]);
+            reset_player(game, lp, 20);
+            tick(game, lp);
+            assert_eq!(lp.common.pl.player.as_ref().unwrap().move_vector, [0.1, 0.7]);
             game.client.settings.controller.server_stick = ServerStick::Keys;
-            reset_player(game, 20);
-            tick(game);
-            assert_eq!(game.player.as_ref().unwrap().move_vector, [0.0, 1.0]);
+            reset_player(game, lp, 20);
+            tick(game, lp);
+            assert_eq!(lp.common.pl.player.as_ref().unwrap().move_vector, [0.0, 1.0]);
             assert_eq!(game.client.remote.as_ref().unwrap().last_input, 1);
             server.shutdown();
+            });
         });
     });
 }

@@ -5521,6 +5521,7 @@ mod tests {
             recorder: Arc::new(Mutex::new(None)),
             pings: Arc::default(),
             serial: next_serial(),
+            far: Arc::default(),
             payload_output: std::sync::OnceLock::new(),
         };
         let (mut server, _server_writer) = Connection::local(server).split();

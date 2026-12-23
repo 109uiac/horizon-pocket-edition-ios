@@ -22,7 +22,6 @@ use sunrise_client::{
     title::Mode,
     ui,
 };
-use sunrise_core::geometry::Vec3;
 
 #[cfg(target_os = "android")]
 #[path = "own_skin/wardrobe.rs"]
@@ -463,6 +462,8 @@ impl crate::game::ClientGame<'_> {
         self.client.chat_ui.options.skin_cloud = sunrise_client::accounts::skin_cloud();
         #[cfg(target_os = "android")]
         self.show_wardrobe(lp);
+        #[cfg(not(target_os = "android"))]
+        let _ = lp;
     }
 
     /// Skin Customization's upload: the chosen skin, written anew, to the playing Microsoft
@@ -600,6 +601,7 @@ impl crate::game::ClientGame<'_> {
         let Some(player) = &self.client.own_skin.title else {
             return;
         };
+        #[cfg_attr(not(target_os = "android"), allow(unused_mut))]
         let mut mob = player.mob.clone();
         #[cfg(target_os = "android")]
         self.dress_wardrobe_preview(&mut mob);

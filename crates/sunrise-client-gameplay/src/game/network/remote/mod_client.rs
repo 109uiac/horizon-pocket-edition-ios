@@ -1559,13 +1559,13 @@ impl sunrise_client::interaction_input::TargetUseWorld for RemoteUseWorld<'_, '_
         if self.0.client.mobile.touch_shield {
             let transformer = self
                 .0
-                .stack_in(self.0.selected)
+                .stack_in(&self.2.common, self.2.common.pl.selected)
                 .and_then(|s| self.0.items().get(&s.item))
                 .is_some_and(|i| i.block_transformer.is_some());
             if self.0.client.mobile.controls.settings.shield_button
                 || self.0.client.mobile.controls.shield_held()
                 || !transformer
-                || self.0.pick().is_none()
+                || self.0.pick(self.2).is_none()
             {
                 return false;
             }

@@ -496,7 +496,7 @@ impl crate::game::ClientGame<'_> {
                 .pl
                 .offhand
                 .as_ref()
-                .is_some_and(|s| self.blocks_attacks(s).is_some())
+                .is_some_and(|s| self.blocks_attacks(lp, s).is_some())
             {
                 Hand::Off
             } else {

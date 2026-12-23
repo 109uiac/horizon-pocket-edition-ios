@@ -140,12 +140,26 @@ impl crate::game::ClientGame<'_> {
         area.finish(batch);
     }
 
+    /// `remote_loading`, with the body as the frame or event began (`sync_interface_cursor`): the
+    /// menus' frame is asked for where no turn is at hand.
+    #[cfg(target_os = "android")]
+    fn menu_world_loading(&self) -> bool {
+        use sunrise_client_render::level_loading::Reason;
+        self.client.remote.as_ref().is_some_and(|r| {
+            if r.level_load.is_active() {
+                r.level_load.reason == Reason::Other
+            } else {
+                self.client.touch.without_body
+            }
+        })
+    }
+
     pub(super) fn interface_insets(&self, batch: &HudBatch) -> [f32; 4] {
         #[cfg(target_os = "android")]
         if self.client.screen != Screen::Playing
             || self.client.title.0.is_some()
             || self.screen_over_playing()
-            || self.remote_loading()
+            || self.menu_world_loading()
         {
             // Keep the editor in place while its sliders preview the menu bounds.
             let editing =
@@ -183,7 +197,12 @@ impl crate::game::ClientGame<'_> {
     }
 
     /// Rebase the pointer when the menu opens, closes, or changes size.
-    pub(in crate::game) fn sync_interface_cursor(&mut self, size: [u32; 2]) {
+    pub(in crate::game) fn sync_interface_cursor(
+        &mut self,
+        lp: &crate::game::ClientTurn,
+        size: [u32; 2],
+    ) {
+        self.client.touch.without_body = lp.common.pl.player.is_none();
         #[cfg(target_os = "android")]
         {
             let full = HudBatch::for_frame(&self.full_gui_frame_for(size));

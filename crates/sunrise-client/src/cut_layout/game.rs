@@ -868,9 +868,7 @@ pub(crate) fn run_with(
     // Starling keeps the graphics screen built in, so the saved graphics settings always apply:
     // a mod's render-controls registration is still collected, but gates nothing.
     #[cfg(feature = "client")]
-    let mut startup = startup;
-    #[cfg(feature = "client")]
-    if let StartupSettings::Desktop(early_settings) = &mut startup
+    if let StartupSettings::Desktop(_) = &startup
         && options.execution_role.is_client()
     {
         let _ = mods_client::register_render_controls(options.execution_role);
@@ -914,13 +912,6 @@ pub(crate) fn run_with(
     // Snapshots of derived tables live in the game folder (or its private
     // half), never beside the shared resources.
     Behaviours::set_cache_dir(sunrise_level::logging::cache_dir());
-    // Android's windowed harnesses need the same early adapter discovery as a
-    // normal launch: packing before the window opens cannot know the GPU limit.
-    #[cfg(feature = "client")]
-    let android_windowed = cfg!(target_os = "android")
-        && options.execution_role.is_client()
-        && !options.headless
-        && !options.offscreen;
     let ticket_activation = crate::entry::ticket_activation();
     let (settings, workers) = match startup {
         #[cfg(feature = "client")]
@@ -992,6 +983,12 @@ fn run_desktop(
                 crate::entry::ticket_activation(),
             )
         };
+    // Android's windowed harnesses need the same early adapter discovery as a
+    // normal launch: packing before the window opens cannot know the GPU limit.
+    let android_windowed = cfg!(target_os = "android")
+        && options.execution_role.is_client()
+        && !options.headless
+        && !options.offscreen;
     if !synchronous_startup(&options) || android_windowed {
         return run_loading(
             options,

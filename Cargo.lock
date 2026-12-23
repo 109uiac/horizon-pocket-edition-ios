@@ -5659,6 +5659,7 @@ dependencies = [
 name = "sunrise-official"
 version = "0.1.0"
 dependencies = [
+ "jei",
  "log",
  "sunrise-addresses",
  "sunrise-client-gameplay",

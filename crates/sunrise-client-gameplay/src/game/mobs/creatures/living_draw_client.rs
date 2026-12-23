@@ -404,7 +404,6 @@ impl crate::game::ClientGame<'_> {
             // `CapeLayer` and `Deadmau5EarsLayer`: `!state.isInvisible`, whoever sees the body.
             if !invisible && !hidden.contains(mod_api::StockLayer::Cape) {
                 self.player_cape_geometry(
-                    lp,
                     mob,
                     base,
                     old,

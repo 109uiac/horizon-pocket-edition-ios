@@ -1,6 +1,6 @@
 //! Android's in-game character customizer.
 use super::{Page, Worn};
-use crate::game::interface::perspective::PreviewBody;
+use crate::game::client_side::perspective::PreviewBody;
 use crate::ha_launcher::{
     account::{Provider, session},
     documents,
@@ -82,7 +82,7 @@ impl crate::game::ClientGame<'_> {
             mob.slim = slim;
         }
         self.dress_wardrobe_preview(&mut mob);
-        if mob.extra.hidden_model_parts & 1 == 0 {
+        if !self.cape_hidden() {
             match self.client.chat_ui.options.pending_account_cape() {
                 Some(Some(cape)) => {
                     let url = cape.url.clone();
@@ -100,7 +100,8 @@ impl crate::game::ClientGame<'_> {
         let cx = (left + right) * 0.5;
         let cy = (top + bottom) * 0.5;
         let size = ((right - left) * 0.68).min((bottom - top) * 0.43);
-        let synced = sunrise_sim::mobs::MobSyncedWork::for_mob(&mob, None);
+        let mut synced = sunrise_sim::mobs::MobSyncedWork::for_mob(&mob, None);
+        synced.set_hidden_model_parts(!self.client.settings.file.model_customisation() & 0x7F);
         let body = PreviewBody::standing(&mob, synced.read());
         self.mob_preview(
             lp,
@@ -454,13 +455,17 @@ impl crate::game::ClientGame<'_> {
         }
     }
 
+    /// Whether Skin Customization has the cape off (the first of `PlayerModelPart`'s bits).
+    fn cape_hidden(&self) -> bool {
+        self.client.settings.file.model_customisation() & 1 == 0
+    }
+
     pub(super) fn dress_wardrobe_preview(&mut self, mob: &mut sunrise_client::mobs::Mob) {
-        mob.extra.hidden_model_parts = !self.client.settings.file.model_customisation() & 0x7F;
         let server_cape = mob
             .cape
             .take()
             .filter(|cape| cape != LOCAL_CAPE && cape != ACCOUNT_CAPE);
-        if mob.extra.hidden_model_parts & 1 == 0 {
+        if !self.cape_hidden() {
             mob.cape = self.wardrobe_cape(server_cape);
         }
     }

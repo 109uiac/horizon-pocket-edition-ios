@@ -367,9 +367,6 @@ pub struct Remote {
     pub chat_received: u64,
     /// Starling's own state of the connection (remote/starling.rs).
     pub(in crate::game) starling: super::starling::State,
-    /// Starling: Entity.DATA_CUSTOM_NAME and DATA_CUSTOM_NAME_VISIBLE as the server set them, by
-    /// entity (holograms are armor stands with a visible name).
-    pub(in crate::game) names: HashMap<i32, (Option<sunrise_client::text::Text>, bool)>,
     /// `ChatListener.delayedMessageQueue`: player chat held back by Chat
     /// Delay, with the signature a deletion names it by and what the
     /// narrator says once it shows.

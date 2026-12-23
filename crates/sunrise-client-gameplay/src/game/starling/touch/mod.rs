@@ -157,6 +157,8 @@ pub(super) struct Touch {
     hold_uses: bool,
     /// The gyroscope is listened to (the layout aims with it and the controls play).
     gyro_on: bool,
+    /// No body of the player yet, as the frame or event began (`menu_world_loading`).
+    pub(in crate::game) without_body: bool,
     /// The on-screen keyboard was asked for.
     keyboard: bool,
     /// The keyboard is wanted over the text field shown now: a typing screen opened, or a tap
@@ -730,7 +732,7 @@ impl crate::game::ClientGame<'_> {
     /// Once a frame: aiming by turning the phone, while the layout asks for it and the touch
     /// controls play (the sensor is listened to only then). Its turn goes on the view as the
     /// mouse's would (`Entity.turn`).
-    pub(in crate::game) fn touch_gyro(&mut self, lp: &crate::game::ClientTurn) {
+    pub(in crate::game) fn touch_gyro(&mut self, lp: &mut crate::game::ClientTurn) {
         #[cfg(target_os = "android")]
         let wanted = self.client.touch.live
             && self.client.mobile.controls.editor.is_none()
@@ -764,14 +766,14 @@ impl crate::game::ClientGame<'_> {
                 return;
             }
             let mut turn = sunrise_client::mouse::Rotation {
-                x_rot: self.pitch,
-                y_rot: self.yaw,
-                x_rot_o: self.pitch,
-                y_rot_o: self.yaw,
+                x_rot: lp.common.pl.pitch,
+                y_rot: lp.common.pl.yaw,
+                x_rot_o: lp.common.pl.pitch,
+                y_rot_o: lp.common.pl.yaw,
             };
             turn.turn(f64::from(yaw / 0.15), f64::from(pitch / 0.15));
-            self.yaw = turn.y_rot;
-            self.pitch = turn.x_rot;
+            lp.common.pl.yaw = turn.y_rot;
+            lp.common.pl.pitch = turn.x_rot;
         }
         #[cfg(not(target_os = "android"))]
         {
@@ -1648,7 +1650,7 @@ impl crate::game::ClientGame<'_> {
         }
         #[cfg(target_os = "android")]
         if self.mobile_controls_enabled() {
-            self.mobile_draw(batch);
+            self.mobile_draw(lp, batch);
             return;
         }
         if !self.touch_shown() {

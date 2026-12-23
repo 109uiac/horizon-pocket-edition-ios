@@ -85,6 +85,8 @@ impl crate::game::ClientGame<'_> {
                 return true;
             }
         }
+        #[cfg(not(target_os = "android"))]
+        let _ = lp;
         false
     }
     pub(super) fn platform_held_modifiers(&mut self, _event: &WindowEvent) {
@@ -107,6 +109,8 @@ impl crate::game::ClientGame<'_> {
         if _rendered {
             crate::android::frame_hint(_cpu, self.framerate_limit(lp));
         }
+        #[cfg(not(target_os = "android"))]
+        let _ = lp;
     }
     pub(super) fn platform_diagnostic_heartbeat(&mut self) {
         #[cfg(target_os = "android")]

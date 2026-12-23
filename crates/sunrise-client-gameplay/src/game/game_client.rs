@@ -3793,7 +3793,7 @@ impl crate::game::ClientGame<'_> {
         }
         // Off a world (title, options, Win, a prompt before joining) the HUD shows nothing to
         // keep clear of; `hud_layers` fills it in once the world's HUD draws.
-        self.sync_interface_cursor(size);
+        self.sync_interface_cursor(lp, size);
         let (w, h) = frame.size();
         self.client.chat_ui.room = sunrise_client::hud_kit::room::Room::new(w, h);
         // The pack prompt replaces the connecting screen (setScreen), but
@@ -3845,8 +3845,7 @@ impl crate::game::ClientGame<'_> {
         self.draw_imports(&mut batch);
         if let Some((pointer, hover)) = pointer.zip(hover) {
             debug_assert_eq!(
-                self.client.cursor,
-                self.in_interface(frame.hover(pointer)),
+                self.client.cursor, hover,
                 "drawing changed the input cursor"
             );
             self.client.cursor = self.in_interface(pointer.subpixel());

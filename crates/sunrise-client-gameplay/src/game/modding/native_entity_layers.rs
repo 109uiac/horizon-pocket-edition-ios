@@ -750,7 +750,6 @@ impl StockLayerDraw for StockDraw<'_, '_> {
             StockLayer::Cape => {
                 if !self.ctx.invisible {
                     self.game.player_cape_geometry(
-                        self.lp,
                         self.mob,
                         self.base,
                         self.old,

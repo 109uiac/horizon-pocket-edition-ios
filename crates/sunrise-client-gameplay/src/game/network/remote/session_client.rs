@@ -1299,7 +1299,6 @@ impl crate::game::ClientGame<'_> {
             game_mode: 0,
             chat: Vec::new(),
             chat_received: 0,
-            names: HashMap::new(),
             starling: Default::default(),
             chat_queue: VecDeque::new(),
             signatures: Default::default(),

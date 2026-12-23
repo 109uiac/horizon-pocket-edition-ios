@@ -93,12 +93,12 @@ impl crate::game::ClientGame<'_> {
             .key(key, event.state == ElementState::Pressed)
     }
 
-    fn mobile_rocket_boost(&self) -> bool {
-        self.player.as_ref().is_some_and(|p| p.fall_flying)
+    fn mobile_rocket_boost(&self, lp: &crate::game::ClientTurn) -> bool {
+        lp.common.pl.player.as_ref().is_some_and(|p| p.fall_flying)
             && self
-                .held()
+                .held(&lp.common)
                 .into_iter()
-                .chain(self.offhand.as_ref())
+                .chain(lp.common.pl.offhand.as_ref())
                 .any(|s| s.item.as_ref() == "minecraft:firework_rocket")
     }
     /// Whether a hold on the view uses the held item instead of breaking. The offhand's item (food)
@@ -106,27 +106,28 @@ impl crate::game::ClientGame<'_> {
     /// (#889). A shield, in either hand, never: it goes up by its own button, or by crouching
     /// where it has none (`touch_shield`). A hold raised it too, and the use the hold latched kept
     /// it up over the block the finger then aimed at, which never broke (#943).
-    fn mobile_hold_uses_item(&self) -> bool {
+    fn mobile_hold_uses_item(&self, lp: &mut crate::game::ClientTurn) -> bool {
         let uses = |s: &sunrise_client::items::ItemStack| {
             !sunrise_client::android_controls::item_uses_on_tap(&s.item)
-                && self.blocks_attacks(s).is_none()
+                && self.blocks_attacks(lp, s).is_none()
                 && self
                     .items()
                     .get(&s.item)
                     .is_some_and(sunrise_gameplay_common::game::remote::item_has_use)
         };
-        self.mobile_rocket_boost()
-            || self.held().is_some_and(uses)
-            || (self.pick().is_none() && self.offhand.as_ref().is_some_and(uses))
+        if self.mobile_rocket_boost(lp) || self.held(&lp.common).is_some_and(uses) {
+            return true;
+        }
+        lp.common.pl.offhand.as_ref().is_some_and(uses) && self.pick(lp).is_none()
     }
     /// How far the block being mined is, for the touch controls' ring: the server's word on a
     /// server, the player's own mining in single player.
-    fn touch_mining_progress(&self) -> f32 {
+    fn touch_mining_progress(&self, lp: &crate::game::ClientTurn) -> f32 {
         self.client
             .remote
             .as_ref()
             .and_then(|r| r.destroying.map(|d| d.2))
-            .or_else(|| self.mining.as_ref().map(|m| m.progress))
+            .or_else(|| lp.common.pl.mining.as_ref().map(|m| m.progress))
             .unwrap_or(0.)
     }
     pub(in crate::game) fn mobile_controls_enabled(&self) -> bool {
@@ -327,15 +328,16 @@ impl crate::game::ClientGame<'_> {
         }
         let shown = self.touch_shown() || self.client.settings.keypad.enabled;
         let context_use = self.touch_context_use(lp);
-        let rocket_boost = self.mobile_rocket_boost();
-        let item_use = self.mobile_hold_uses_item();
+        let rocket_boost = self.mobile_rocket_boost(lp);
+        let item_use = self.mobile_hold_uses_item(lp);
         let entity_use = self.touch_entity_accepts_use(lp);
         let shield_available = self
-            .held()
+            .held(&lp.common)
             .into_iter()
-            .chain(self.offhand.as_ref())
-            .any(|s| self.blocks_attacks(s).is_some());
-        let breaking = self.touch_mining_progress();
+            .chain(lp.common.pl.offhand.as_ref())
+            .any(|s| self.blocks_attacks(lp, s).is_some());
+        let breaking = self.touch_mining_progress(lp);
+        let mounted = self.remote_riding();
         let tc = &mut self.client.mobile.controls;
         tc.auxiliary_only = self.client.settings.keypad.enabled;
         tc.shield_available = shield_available;
@@ -367,7 +369,7 @@ impl crate::game::ClientGame<'_> {
         }
         tc.set_vertical_movement(flying);
         tc.swimming = lp.common.pl.player.as_ref().is_some_and(|p| p.swimming);
-        tc.mounted = self.remote_riding();
+        tc.mounted = mounted;
         // Starling: the buttons show what the player is doing, not only a finger on them: a
         // toggled crouch or a sprint stays lit.
         let sneak_key = self.client.keys.raw(&KeyCode::ShiftLeft);
@@ -412,7 +414,7 @@ impl crate::game::ClientGame<'_> {
         let settings = std::mem::take(&mut tc.settings_requested);
         if let Some(held_use) = tap {
             if self.pick_entity_hit(lp).is_some()
-                && self.using.is_none()
+                && lp.common.pl.using.is_none()
                 && self.client.screen == Screen::Playing
             {
                 self.remote_start_attack(lp);
@@ -455,7 +457,7 @@ impl crate::game::ClientGame<'_> {
         }
         self.touch_gyro(lp);
     }
-    pub(in crate::game) fn mobile_draw(&self, b: &mut HudBatch) {
+    pub(in crate::game) fn mobile_draw(&self, lp: &crate::game::ClientTurn, b: &mut HudBatch) {
         use sunrise_client::android_control_ui as ui;
         if !self.has_touch()
             && !self.client.settings.keypad.enabled
@@ -481,7 +483,7 @@ impl crate::game::ClientGame<'_> {
             if controls_drawn(
                 self.pad_in_menu(),
                 tc.in_menu,
-                self.client.screen == Screen::Playing && self.player.is_some(),
+                self.client.screen == Screen::Playing && lp.common.pl.player.is_some(),
             ) {
                 tc.draw(b, &self.client.gui.atlas);
             }
@@ -670,7 +672,7 @@ impl crate::game::ClientGame<'_> {
                 [p[0] - left, p[1] - top],
             )
         {
-            self.selected = slot;
+            lp.common.pl.selected = slot;
             self.client.mobile.controls.ignore(t.id);
             return;
         }
@@ -678,11 +680,11 @@ impl crate::game::ClientGame<'_> {
             self.capture(lp, true);
         }
         self.client.mobile.controls.projectile_crosshair = self
-            .held()
+            .held(&lp.common)
             .into_iter()
-            .chain(self.offhand.as_ref())
+            .chain(lp.common.pl.offhand.as_ref())
             .any(|s| sunrise_client::android_controls::projectile_crosshair(&s.item));
-        self.client.mobile.controls.hold_uses_item = self.mobile_hold_uses_item();
+        self.client.mobile.controls.hold_uses_item = self.mobile_hold_uses_item(lp);
         let delta = self.client.mobile.controls.update(
             t.id,
             n,
@@ -1055,7 +1057,7 @@ impl crate::game::ClientGame<'_> {
                 self.touch_set_toggle(slot, down);
                 if slot == 1
                     && !down
-                    && let Some(player) = &mut self.player
+                    && let Some(player) = lp.common.pl.player.as_mut()
                 {
                     player.sprinting = false;
                 }
@@ -1142,10 +1144,10 @@ impl crate::game::ClientGame<'_> {
                 }
                 let next = sunrise_client::mouse::ScrollWheelHandler::next_selection(
                     delta,
-                    self.selected as i32,
+                    lp.common.pl.selected as i32,
                     9,
                 );
-                self.selected = next as usize;
+                lp.common.pl.selected = next as usize;
             }
             return;
         }
@@ -1224,7 +1226,7 @@ impl crate::game::ClientGame<'_> {
             self.touch_set_toggle(slot, down);
             if slot == 1
                 && !down
-                && let Some(player) = &mut self.player
+                && let Some(player) = lp.common.pl.player.as_mut()
             {
                 player.sprinting = false;
             }
@@ -1521,9 +1523,9 @@ impl crate::game::ClientGame<'_> {
             .client
             .settings
             .keys
-            .container_mouse_key(button, self.creative)
+            .container_mouse_key(button, lp.common.pl.creative)
         {
-            if down && self.carried.is_none() {
+            if down && lp.common.pl.carried.is_none() {
                 self.inventory_hotkey(lp, key);
             }
             return Ok(());
@@ -1889,7 +1891,7 @@ impl crate::game::ClientGame<'_> {
                     let next = !self.client.mobile.controls.settings.auto_jump;
                     self.client.mobile.controls.settings.auto_jump = next;
                     self.client.settings.auto_jump = next;
-                    if let Some(player) = &mut self.player {
+                    if let Some(player) = lp.common.pl.player.as_mut() {
                         player.auto_jump_enabled = next;
                     }
                     let _ = self.client.mobile.controls.settings.save();
@@ -2006,7 +2008,7 @@ impl crate::game::ClientGame<'_> {
                 InGameMenuAction::OpenLauncher => {
                     #[cfg(target_os = "android")]
                     crate::ha_launcher::back_to_launcher();
-                    if self.client.title.0.is_some() || self.player.is_none() {
+                    if self.client.title.0.is_some() || lp.common.pl.player.is_none() {
                         events.exit();
                     } else {
                         self.begin_closing_save(lp, true)?;
@@ -2610,19 +2612,19 @@ impl super::event_loop::EventLoopCtl for SyntheticLoop {
 impl crate::game::ClientGame<'_> {
     pub(super) fn touch_entity_accepts_use(&mut self, lp: &mut crate::game::ClientTurn) -> bool {
         if [
-            self.boat_hit().map(|h| h.1),
-            self.cart_hit().map(|h| h.1),
-            self.armor_stand_hit().map(|h| h.1),
-            self.frame_hit().map(|h| h.1),
+            self.boat_hit(lp).map(|h| h.1),
+            self.cart_hit(lp).map(|h| h.1),
+            self.armor_stand_hit(lp).map(|h| h.1),
+            self.frame_hit(lp).map(|h| h.1),
         ]
         .into_iter()
         .flatten()
-        .any(|distance| self.before_block(distance))
+        .any(|distance| self.before_block(lp, distance))
         {
             return true;
         }
-        self.mob_hit()
-            .filter(|(_, distance, _)| self.before_block(*distance))
+        self.mob_hit(lp)
+            .filter(|(_, distance, _)| self.before_block(lp, *distance))
             .is_some_and(|(i, _, _)| {
                 self.remote_mob_would_take(lp, i, sunrise_client::first_person::Hand::Main)
                     || self.remote_mob_would_take(lp, i, sunrise_client::first_person::Hand::Off)
@@ -2631,21 +2633,21 @@ impl crate::game::ClientGame<'_> {
     pub(super) fn touch_context_use(&mut self, lp: &mut crate::game::ClientTurn) -> bool {
         if self.touch_entity_accepts_use(lp)
             || [
-                self.boat_hit().map(|h| h.1),
-                self.cart_hit().map(|h| h.1),
-                self.armor_stand_hit().map(|h| h.1),
-                self.frame_hit().map(|h| h.1),
+                self.boat_hit(lp).map(|h| h.1),
+                self.cart_hit(lp).map(|h| h.1),
+                self.armor_stand_hit(lp).map(|h| h.1),
+                self.frame_hit(lp).map(|h| h.1),
             ]
             .into_iter()
             .flatten()
-            .any(|d| self.before_block(d))
+            .any(|d| self.before_block(lp, d))
         {
             return true;
         }
-        let Some(hit) = self.pick() else {
+        let Some(hit) = self.pick(lp) else {
             return false;
         };
-        let state = self.world.block(hit.pos[0], hit.pos[1], hit.pos[2]);
+        let state = lp.common.lv.world.block(hit.pos[0], hit.pos[1], hit.pos[2]);
         let b = self.res.behaviours();
         let data = b.data(state);
         let p = b.props;
@@ -2656,9 +2658,8 @@ impl crate::game::ClientGame<'_> {
                 data.set_type.as_ref().is_some_and(|s| s.can_open_by_hand)
             }
             Class::Cake | Class::CandleCake => {
-                self.creative
-                    || self
-                        .player
+                lp.common.pl.creative
+                    || lp.common.pl.player
                         .as_ref()
                         .is_some_and(|p| p.health.food.food < 20)
             }
@@ -2666,7 +2667,7 @@ impl crate::game::ClientGame<'_> {
             Class::CaveVines | Class::CaveVinesPlant => table.bool(state, p.berries),
             Class::SweetBerryBush => table.int(state, p.age) > 1,
             Class::Repeater | Class::Comparator | Class::DaylightDetector | Class::RedstoneWire => {
-                self.mode != sunrise_client::command::args::GameMode::Adventure
+                lp.common.pl.mode != sunrise_client::command::args::GameMode::Adventure
             }
             Class::FenceGate
             | Class::Button

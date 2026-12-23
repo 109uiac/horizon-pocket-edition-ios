@@ -18,8 +18,10 @@ use super::native_shaders::{
     PackValidation, RefusalSignature, linear_frame_switch, refused_entry, remember_outcome,
 };
 use super::shader_packs::{
-    WorldTags, active_pack, dev_pack, is_native_name, picked_pack, served_hdr,
+    WorldTags, active_pack, dev_pack, served_hdr,
 };
+#[cfg(any(test, feature = "test-support"))]
+use super::shader_packs::{is_native_name, picked_pack};
 use std::sync::{Arc, atomic::Ordering};
 use std::time::{Duration, Instant};
 use sunrise_client::graphics::{AUTO_PROFILE, light_shader_pack, note_light_shader_pack};

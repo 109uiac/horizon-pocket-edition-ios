@@ -196,7 +196,7 @@ impl crate::game::ClientGame<'_> {
         }
         self.save_when_focus_leaves(&event);
         #[cfg(target_os = "android")]
-        self.sync_interface_cursor(self.touch_size());
+        self.sync_interface_cursor(lp, self.touch_size());
         if self.touch_event(lp, event_loop, id, &event) {
             return;
         }
@@ -524,6 +524,9 @@ impl ApplicationHandler for crate::game::ClientGame<'_> {
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
         self.with_here(|g, lp| g.about_to_wait_in(lp, event_loop));
     }
+    fn suspended(&mut self, _event_loop: &ActiveEventLoop) {
+        self.with_here(|g, lp| g.suspended_in(lp));
+    }
     fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
         self.with_here(|g, lp| g.exiting_in(lp));
     }
@@ -729,7 +732,7 @@ impl crate::game::ClientGame<'_> {
     /// surface goes now, the sound stops, and the world is saved unless losing the focus saved it
     /// already, since the system may end the process at any time from here on. Android's UI
     /// thread waits for this to return, so nothing here waits for the world's writes.
-    fn suspended(&mut self, lp: &mut crate::game::ClientTurn, _event_loop: &ActiveEventLoop) {
+    fn suspended_in(&mut self, lp: &mut crate::game::ClientTurn) {
         #[cfg(target_os = "android")]
         {
             crate::diagnostics::heartbeat("suspended", || serde_json::json!({}));

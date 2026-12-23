@@ -1128,7 +1128,6 @@ impl crate::game::ClientGame<'_> {
             // CapeLayer and Deadmau5EarsLayer: `!state.isInvisible`, whoever sees the body.
             if !invisible && !hidden.contains(mod_api::StockLayer::Cape) {
                 self.player_cape_geometry(
-                    lp,
                     m,
                     &base,
                     old,
@@ -1433,7 +1432,6 @@ impl crate::game::ClientGame<'_> {
         let name = self.own_profile_name(lp);
         if !invisible && !hidden.contains(mod_api::StockLayer::Cape) {
             self.player_cape_geometry(
-                lp,
                 &m,
                 &base,
                 old,
@@ -1732,7 +1730,6 @@ impl crate::game::ClientGame<'_> {
     /// wings, and moved out over a chestplate.
     pub(in crate::game::client_side) fn player_cape_geometry(
         &self,
-        lp: &crate::game::ClientTurn,
         m: &Mob,
         base: &EntityBase,
         old: OldLiving,

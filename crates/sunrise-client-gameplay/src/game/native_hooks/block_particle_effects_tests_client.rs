@@ -19,7 +19,7 @@ use {
 
 pub(in crate::game::client_side) fn admit(game: &mut crate::game::ClientGame<'_>) -> usize {
     game.client.particles.0.tick(&ParticleLevel {
-        world: &game.common.world,
+        world: &lp.common.lv.world,
         facts: game.common.res.facts(),
         collision: game.common.collision,
         player: None,

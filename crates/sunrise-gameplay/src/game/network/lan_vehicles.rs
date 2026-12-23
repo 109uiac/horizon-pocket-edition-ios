@@ -853,7 +853,7 @@ impl crate::game::ServerGame<'_> {
                     speed,
                 } = event
                 {
-                    self.server_landing_dust(
+                    self.server_landing_dust(lp, 
                         state,
                         Vec3::new(at[0], at[1], at[2]),
                         count,

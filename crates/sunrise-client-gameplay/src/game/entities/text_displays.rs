@@ -1211,7 +1211,7 @@ impl ClientGame<'_> {
         let turn: &crate::game::ClientTurn = lp;
         let eligible: Vec<(EntityKey, u32, &'static str)> = self
             .displays()
-            .filter(|d| self.display_should_tick(turn, *d, running))
+            .filter(|d| self.display_should_tick(lp, turn, *d, running))
             .map(|d| (d.key, d.wire as u32, d.kind()))
             .collect();
         if eligible.is_empty() {

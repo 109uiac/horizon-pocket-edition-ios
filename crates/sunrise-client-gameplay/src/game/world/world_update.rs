@@ -38,13 +38,13 @@ impl crate::game::ClientGame<'_> {
         if let Some(lod) = &mut self.client.lod.0 {
             for chunk in changed {
                 let column = (chunk.x, chunk.z);
-                if self.common.world.chunks.contains_key(&column) {
+                if lp.common.lv.world.chunks.contains_key(&column) {
                     continue;
                 }
                 lod.observe(chunk, self.common.res.facts());
             }
         }
-        self.observe_light_edits();
+        self.observe_light_edits(lp);
         self.ask_edited_light_emission(lp);
         let camera_pos = self.visual_camera_position(lp);
         if let (Some(map), Some(pos), Some(lod)) = (
@@ -139,7 +139,7 @@ impl crate::game::ClientGame<'_> {
                     && let Some(&key) = self.client.lod_observe.iter().next()
                 {
                     self.client.lod_observe.remove(&key);
-                    if let Some(chunk) = self.common.world.chunks.get(&key) {
+                    if let Some(chunk) = lp.common.lv.world.chunks.get(&key) {
                         lod.observe(chunk.clone(), self.common.res.facts());
                     }
                 }
@@ -183,7 +183,7 @@ impl crate::game::ClientGame<'_> {
         // `self.renderer.as_mut()` below borrows self mutably for the rest of
         // this function. Cheap: trigonometry on one angle, or None when the
         // view is not zoomed.
-        let lod_aim = camera_pos.and_then(|camera| self.lod_aim(camera));
+        let lod_aim = camera_pos.and_then(|camera| self.lod_aim(lp, camera));
         if let Some(renderer) = self.client.renderer.0.as_mut() {
             let g = &self.client.settings.sunrise;
             let budgeted = g.chunk_updates > 0 || g.upload_budget_kib > 0;
@@ -300,7 +300,7 @@ impl crate::game::ClientGame<'_> {
             renderer.set_terrain_loading(
                 arriving || (meshing && self.client.view_arrival.recent(now)) || sampling,
             );
-            if let (Some(lod), Some(player)) = (&mut self.client.lod.0, &self.common.player) {
+            if let (Some(lod), Some(player)) = (&mut self.client.lod.0, &lp.common.pl.player) {
                 let lod_distance = sunrise_client::graphics::lod_distance_capped(
                     far_distance,
                     &renderer.info,
@@ -438,7 +438,7 @@ impl crate::game::ClientGame<'_> {
     pub(in crate::game::client_side) fn prepare_lod(&mut self) {
         let enabled = self.far_terrain_choice().0 > 0
             && self.client.renderer.0.is_some()
-            && self.common.player.is_some()
+            && lp.common.pl.player.is_some()
             && self.client.title.0.is_none();
         if !enabled {
             if self.client.lod.0.is_some() || self.client.lod_source_attempted {
@@ -462,7 +462,7 @@ impl crate::game::ClientGame<'_> {
         }
         self.client.lod_source_attempted = true;
         self.client.lod_level = None;
-        let dim = self.common.dim;
+        let dim = lp.common.lv.dim();
         let source = match (
             &self.client.integrated,
             self.server_far_terrain(),
@@ -528,7 +528,7 @@ impl crate::game::ClientGame<'_> {
             self.client.lod.0 = Some(sunrise_client::lod::Lod::new(source, self.worker_context()));
             self.client
                 .lod_observe
-                .extend(self.common.world.chunks.keys().copied());
+                .extend(lp.common.lv.world.chunks.keys().copied());
         }
     }
 }

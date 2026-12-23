@@ -221,7 +221,7 @@ impl crate::game::ClientGame<'_> {
         input: sunrise_sim::menu::Input,
     ) -> bool {
         if let Some(slot) = slot {
-            self.bedrock_for_slot(slot);
+            self.bedrock_for_slot(lp, slot);
         }
         if let Some(slot) = slot
             && slot >= Creative::DISPLAY

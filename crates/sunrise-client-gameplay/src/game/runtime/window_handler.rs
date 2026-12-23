@@ -197,11 +197,11 @@ impl crate::game::ClientGame<'_> {
         self.save_when_focus_leaves(&event);
         #[cfg(target_os = "android")]
         self.sync_interface_cursor(self.touch_size());
-        if self.touch_event(event_loop, id, &event) {
+        if self.touch_event(lp, event_loop, id, &event) {
             return;
         }
         if let WindowEvent::KeyboardInput { event, .. } = &event
-            && self.touch_back_key(event)
+            && self.touch_back_key(lp, event)
         {
             return;
         }
@@ -438,12 +438,12 @@ impl crate::game::ClientGame<'_> {
 
         // The mouse and the keyboard as Android's input hook saw them (game/input_mode.rs).
         #[cfg(target_os = "android")]
-        self.android_input_frame(event_loop);
-        self.touch_frame(event_loop);
+        self.android_input_frame(lp, event_loop);
+        self.touch_frame(lp, event_loop);
 
         // Starling: the touch controls' and a phone controller's pad (game/starling/pad.rs).
         self.pad_frame(event_loop);
-        self.poll_imports();
+        self.poll_imports(lp);
         if let Some(folder) = &self.client.content_record
             && world_content::record(folder, &world_content::running())
         {
@@ -454,7 +454,7 @@ impl crate::game::ClientGame<'_> {
             self.poll_files_offer();
             self.poll_update_offer();
             self.poll_native_builds();
-            self.poll_catalog();
+            self.poll_catalog(lp);
         }
         sunrise_level::spans::time("menu_focus", || self.menu_focus_frame(lp, event_loop));
         self.settle_after_run(lp, event_loop);
@@ -729,7 +729,7 @@ impl crate::game::ClientGame<'_> {
     /// surface goes now, the sound stops, and the world is saved unless losing the focus saved it
     /// already, since the system may end the process at any time from here on. Android's UI
     /// thread waits for this to return, so nothing here waits for the world's writes.
-    fn suspended(&mut self, _event_loop: &ActiveEventLoop) {
+    fn suspended(&mut self, lp: &mut crate::game::ClientTurn, _event_loop: &ActiveEventLoop) {
         #[cfg(target_os = "android")]
         {
             crate::diagnostics::heartbeat("suspended", || serde_json::json!({}));
@@ -742,7 +742,7 @@ impl crate::game::ClientGame<'_> {
             r.suspend();
         }
         self.client.audio.0.suspend_output();
-        self.touch_release_all();
+        self.touch_release_all(lp);
         self.save_for_background();
     }
     /// The application is ending. On macOS, Quit (Cmd+Q) ends it through

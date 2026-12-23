@@ -605,7 +605,7 @@ impl crate::game::ClientGame<'_> {
         right: bool,
     ) -> bool {
         use sunrise_client::container_screen::{Release, Target};
-        if self.creative_catalog_release(right) {
+        if self.creative_catalog_release(lp, right) {
             return true;
         }
         let (slot, outside) = self.inventory_target(lp);

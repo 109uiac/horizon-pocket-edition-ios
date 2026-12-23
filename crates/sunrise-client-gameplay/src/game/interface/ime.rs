@@ -304,8 +304,8 @@ impl crate::game::ClientGame<'_> {
     /// With the frame's GUI built: draw the composition over it and move the
     /// input method's candidate window to the caret
     /// (`TextInputManager.setTextInputArea`, in window pixels).
-    pub(in crate::game::client_side) fn flush_ime(&mut self, hud: &mut HudBatch) {
-        self.touch_text_field(preedit::take_focused_field());
+    pub(in crate::game::client_side) fn flush_ime(&mut self, lp: &mut crate::game::ClientTurn, hud: &mut HudBatch) {
+        self.touch_text_field(lp, preedit::take_focused_field());
         preedit::draw_overlay(hud, &self.client.gui.atlas);
         let Some([x0, y0, x1, y1]) = preedit::take_text_input_area() else {
             return;

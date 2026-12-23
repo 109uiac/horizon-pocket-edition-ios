@@ -29,7 +29,7 @@ impl crate::game::ClientGame<'_> {
             Action::Launcher => {
                 #[cfg(target_os = "android")]
                 crate::ha_launcher::back_to_launcher();
-                self.begin_closing_save(true)?;
+                self.begin_closing_save(lp, true)?;
             }
             Action::Options => self.open_options(lp, true),
             Action::Accessibility => {

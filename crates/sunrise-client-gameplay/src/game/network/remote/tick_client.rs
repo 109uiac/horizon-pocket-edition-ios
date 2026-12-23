@@ -505,7 +505,7 @@ impl crate::game::ClientGame<'_> {
 
         // the stick's way, and an anticheat pulled every step back (#1086).
         if let Some(yaw) = steer
-            && let Some(player) = self.common.player.as_mut()
+            && let Some(player) = lp.common.pl.player.as_mut()
         {
             player.yaw = yaw;
         }
@@ -2220,13 +2220,13 @@ impl crate::game::ClientGame<'_> {
             return Ok(None);
         }
         // Starling: a long wait for the chunk under the player is logged (it cannot move).
-        if let Some(player) = self.common.player.as_ref() {
+        if let Some(player) = lp.common.pl.player.as_ref() {
             let (cx, cz) = (
                 (player.position.x.floor() as i32) >> 4,
                 (player.position.z.floor() as i32) >> 4,
             );
             let lit = self.client.streaming.is_lit(cx, cz);
-            let chunks = self.common.world.chunks.len();
+            let chunks = lp.common.lv.world.chunks.len();
             if let Some(r) = self.client.remote.as_mut() {
                 let skipped = r.decode_errors;
                 r.starling.waited_for_chunk(lit, (cx, cz), chunks, skipped);

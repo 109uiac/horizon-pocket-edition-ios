@@ -825,10 +825,10 @@ impl ServerGame<'_> {
                 if let Some(host) = &self.server.lan {
                     sound.seed = seed.unwrap_or_else(|| host.hub.next_sound_seed());
                     if deliver_now {
-                        self.send_resolved_native_sound(&sound, lp);
+                        self.send_resolved_native_sound(lp, &sound, lp);
                     } else if self.common.creatures.asking_level_sound {
                         if let Some(resolved) = self.resolve_native_sound(lp, sound) {
-                            self.send_resolved_native_sound(&resolved, lp);
+                            self.send_resolved_native_sound(lp, &resolved, lp);
                         }
                     } else {
                         self.server.pending_native_sounds.push(sound);
@@ -837,7 +837,7 @@ impl ServerGame<'_> {
             }
             PendingWrite::Particles(particles) => {
                 if deliver_now {
-                    self.server_send_particles(particles, lp);
+                    self.server_send_particles(lp, particles, lp);
                 } else {
                     self.server.pending_particles.push(particles);
                 }

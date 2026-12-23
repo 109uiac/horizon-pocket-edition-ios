@@ -84,7 +84,7 @@ impl crate::game::ClientGame<'_> {
             return false;
         };
         let frame = self.gui_frame_for(size);
-        self.bedrock_side(self.client.cursor.0, frame.size().0);
+        self.bedrock_side(lp, self.client.cursor.0, frame.size().0);
         self.client.bedrock_held = true;
         let (ox, oy) = Self::creative_origin_in(frame.size());
         let (cx, cy) = self.client.cursor;
@@ -325,25 +325,25 @@ impl crate::game::ClientGame<'_> {
         // CreativeModeInventoryScreen: `CommonComponents.EMPTY` for a title.
         screen_info::begin_container("creative");
         if !self.client.bedrock_held {
-            self.bedrock_side(self.client.cursor.0, batch.width);
+            self.bedrock_side(lp, self.client.cursor.0, batch.width);
         }
         if CREATIVE_SHIFT.get() == 0.0 {
-            self.render_transparent_background("creative", batch);
+            self.render_transparent_background(lp, "creative", batch);
             let drawn = self.draw_creative_window(batch, false);
             if drawn {
-                self.draw_creative_tooltips(batch);
+                self.draw_creative_tooltips(lp, batch);
             }
             return drawn;
         }
         // Bedrock Inventory: both windows, the one worked with last, so its tooltip is on top.
-        self.render_transparent_background("creative", batch);
+        self.render_transparent_background(lp, "creative", batch);
         let on_panel = self.client.bedrock_items.is_some();
-        self.bedrock_show(!on_panel, batch.width);
+        self.bedrock_show(lp, !on_panel, batch.width);
         let other = self.draw_creative_window(batch, !on_panel);
-        self.bedrock_show(on_panel, batch.width);
+        self.bedrock_show(lp, on_panel, batch.width);
         let drawn = self.draw_creative_window(batch, on_panel);
         if drawn {
-            self.draw_creative_tooltips(batch);
+            self.draw_creative_tooltips(lp, batch);
         }
         drawn || other
     }
@@ -617,7 +617,7 @@ impl crate::game::ClientGame<'_> {
     }
 
     /// What the cursor is over in the window worked with, over everything else.
-    fn draw_creative_tooltips(&mut self, batch: &mut HudBatch) {
+    fn draw_creative_tooltips(&mut self, lp: &mut crate::game::ClientTurn, batch: &mut HudBatch) {
         let (ox, oy) = Self::creative_origin(batch);
         let tabs = self.client.creative_screen.0.tab_headers();
         let inventory = self.client.creative_screen.0.tab().inventory;

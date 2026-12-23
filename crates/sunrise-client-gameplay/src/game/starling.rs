@@ -69,7 +69,7 @@ impl crate::game::ClientGame<'_> {
         false
     }
     pub(super) fn platform_keypad_event(
-        &mut self,
+        &mut self, lp: &mut crate::game::ClientTurn,
         _events: &dyn EventLoopCtl,
         _event: &mut WindowEvent,
     ) -> bool {
@@ -80,7 +80,7 @@ impl crate::game::ClientGame<'_> {
             {
                 key.physical_key = PhysicalKey::Code(code);
             }
-            if self.mobile_keypad_key(_events, key) {
+            if self.mobile_keypad_key(lp, _events, key) {
                 return true;
             }
         }
@@ -96,10 +96,10 @@ impl crate::game::ClientGame<'_> {
                 sunrise_client::input_mode::held_modifiers(&self.client.physical_keys);
         }
     }
-    pub(super) fn platform_frame_hint(&self, _rendered: bool, _cpu: Duration) {
+    pub(super) fn platform_frame_hint(&self, lp: &crate::game::ClientTurn, _rendered: bool, _cpu: Duration) {
         #[cfg(target_os = "android")]
         if _rendered {
-            crate::android::frame_hint(_cpu, self.framerate_limit());
+            crate::android::frame_hint(_cpu, self.framerate_limit(lp));
         }
     }
     pub(super) fn platform_diagnostic_heartbeat(&mut self) {

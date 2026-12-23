@@ -205,7 +205,7 @@ impl crate::game::ServerGame<'_> {
             }
             Some(super::commands::Target::Guest(conn)) => self
                 .command_guest_read(lp, conn)
-                .is_some_and(|g| g.creative()),
+                .is_some_and(|g| g.creative(lp)),
             _ => by_player && lp.common.pl.creative,
         };
         self.drop_painting(lp, p, at, creative);

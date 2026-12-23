@@ -322,7 +322,7 @@ impl Hub {
             // The single-player window's far terrain draws a column it isn't sent as the window last saw it: it is
             // handed the column to summarize again (`handoff::changed`).
             let unsent = |g: &Guest, key: &(i32, i32)| {
-                self.here(g)
+                self.here(level, g)
                     && g.address() == crate::lan::conn::MEMORY_ADDRESS
                     && !g.sent_chunks.contains(key)
             };

@@ -22,7 +22,7 @@ impl crate::game::ClientGame<'_> {
         lp: &mut crate::game::ClientTurn,
     ) -> Result<()> {
         // Starling: last tick's hits and uses held back for its move (Free Direction).
-        self.send_held_back();
+        self.send_held_back(lp);
         // MultiPlayerGameMode.tick, first in Minecraft.tick, before the GUI and its screens tick:
         // the slot chosen since the last tick (the wheel, the last tick's number keys, the
         // server's SetHeldSlot), then its Connection.tick's ClientPacketListener.tick (the key

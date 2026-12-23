@@ -116,23 +116,23 @@ impl crate::game::ClientGame<'_> {
         HudArea::begin(batch, insets)
     }
 
-    pub(in crate::game) fn draw_interface_overlays(&mut self, batch: &mut HudBatch) {
+    pub(in crate::game) fn draw_interface_overlays(&mut self, lp: &mut crate::game::ClientTurn, batch: &mut HudBatch) {
         let area = self.interface_area(batch);
-        self.draw_slot_touch(batch);
+        self.draw_slot_touch(lp, batch);
         // The confirmation screen takes the dialog's place.
         if self.client.command_prompt.0.is_none() {
-            self.draw_dialog(batch);
+            self.draw_dialog(lp, batch);
         }
-        self.draw_pack_prompt(batch);
-        self.draw_code_of_conduct(batch);
-        self.draw_link_prompt(batch);
+        self.draw_pack_prompt(lp, batch);
+        self.draw_code_of_conduct(lp, batch);
+        self.draw_link_prompt(lp, batch);
         area.finish(batch);
 
         self.draw_touch(batch);
 
         let area = self.interface_area(batch);
         self.draw_chat_bar(batch);
-        self.draw_command_prompt(batch);
+        self.draw_command_prompt(lp, batch);
         area.finish(batch);
     }
 

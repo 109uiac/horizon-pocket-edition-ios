@@ -545,10 +545,10 @@ impl crate::game::ClientGame<'_> {
         if let Some(value) = self.perf_command(&words)? {
             return Ok(Some(value));
         }
-        if let Some(value) = self.touch_command(&words)? {
+        if let Some(value) = self.touch_command(lp, &words)? {
             return Ok(Some(value));
         }
-        if let Some(value) = self.touch_input_command(&words, event_loop)? {
+        if let Some(value) = self.touch_input_command(lp, &words, event_loop)? {
             return Ok(Some(value));
         }
         if let Some(value) = self.block_command(lp, &words)? {
@@ -1166,7 +1166,7 @@ impl crate::game::ClientGame<'_> {
                     return Err(format!("render distance must be 2..{max}").into());
                 }
                 self.client.settings.render_distance = n;
-                self.apply_settings();
+                self.apply_settings(lp);
                 ok()
             }
             "lod-distance" => {

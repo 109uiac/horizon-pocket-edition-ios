@@ -264,8 +264,8 @@ impl ClientGame<'_> {
     /// spyglass (`AbstractClientPlayer.getFieldOfViewModifier`'s tenth while
     /// `isScoping`) and any mod that narrows the field of view through
     /// `native_compute_fov_modifier` or `native_compute_fov`.
-    pub(in crate::game::client_side) fn zoom_magnification(&self, camera: [f64; 3]) -> f32 {
-        let now = self.fov_degrees(1.0, camera);
+    pub(in crate::game::client_side) fn zoom_magnification(&self, lp: &crate::game::ClientTurn, camera: [f64; 3]) -> f32 {
+        let now = self.fov_degrees(lp, 1.0, camera);
         let base = self.client.settings.fov.clamp(1.0, 179.0);
         if now.is_finite() && now > 0.5 {
             (base / now).max(1.0)
@@ -276,19 +276,19 @@ impl ClientGame<'_> {
     /// What far terrain should plan for a zoomed view, or `None` when the
     /// `lodZoomDetail` extra is off or nothing is zooming (`lod::ZoomAim`).
     pub(in crate::game::client_side) fn lod_aim(
-        &self,
+        &self, lp: &crate::game::ClientTurn,
         camera: [f64; 3],
     ) -> Option<sunrise_client::lod::ZoomAim> {
         if !self.client.settings.extras.lod_zoom_detail {
             return None;
         }
         let yaw = self
-            .camera_subject()
-            .map_or(self.common.yaw, |c| c.camera.y_rot);
+            .camera_subject(lp)
+            .map_or(lp.common.pl.yaw, |c| c.camera.y_rot);
         sunrise_client::lod::ZoomAim::new(
             yaw,
-            self.fov_degrees(1.0, camera),
-            self.zoom_magnification(camera),
+            self.fov_degrees(lp, 1.0, camera),
+            self.zoom_magnification(lp, camera),
         )
     }
     /// `Camera.calculateHudFov`: the first-person hand's field of view.

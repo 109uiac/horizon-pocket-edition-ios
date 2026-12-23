@@ -52,7 +52,7 @@ fn action_key_reaches_screen(screen: Screen, title: bool) -> bool {
 
 impl crate::game::ClientGame<'_> {
     pub(in crate::game) fn mobile_keypad_key(
-        &mut self,
+        &mut self, lp: &mut crate::game::ClientTurn,
         events: &dyn super::event_loop::EventLoopCtl,
         event: &winit::event::KeyEvent,
     ) -> bool {
@@ -63,7 +63,7 @@ impl crate::game::ClientGame<'_> {
         else {
             return false;
         };
-        if self.options_waiting_for_key() || mobile_platform::active() || self.text_field_focused()
+        if self.options_waiting_for_key() || mobile_platform::active() || self.text_field_focused(lp)
         {
             return false;
         }
@@ -71,7 +71,7 @@ impl crate::game::ClientGame<'_> {
             if let Some(button) = self.client.settings.keypad.menu_button(key) {
                 if !event.repeat {
                     self.client.pad.in_use = true;
-                    self.pad_menu_button(events, button, event.state == ElementState::Pressed)
+                    self.pad_menu_button(lp, events, button, event.state == ElementState::Pressed)
                         .unwrap_or_else(|e| log::warn!("Keypad menu: {e}"));
                 }
                 return true;
@@ -134,7 +134,7 @@ impl crate::game::ClientGame<'_> {
             self.client.mobile.touch_aim = None;
         }
     }
-    pub(in crate::game) fn mobile_back_key(&mut self, event: &winit::event::KeyEvent) -> bool {
+    pub(in crate::game) fn mobile_back_key(&mut self, lp: &mut crate::game::ClientTurn, event: &winit::event::KeyEvent) -> bool {
         use winit::keyboard::{KeyCode, PhysicalKey};
         if event.state != ElementState::Pressed {
             return false;
@@ -148,7 +148,7 @@ impl crate::game::ClientGame<'_> {
                 return true;
             }
             if self.dialog_open() {
-                if let Err(e) = self.dialog_key(KeyCode::Escape, None) {
+                if let Err(e) = self.dialog_key(lp, KeyCode::Escape, None) {
                     log::warn!("Dialog Back: {e}");
                 }
                 return true;
@@ -169,7 +169,7 @@ impl crate::game::ClientGame<'_> {
                 return true;
             }
             if let Some(token) = self.client.mobile.ui.capture_custom_input_key(key) {
-                self.android_custom_token_tap(&token);
+                self.android_custom_token_tap(lp, &token);
                 return true;
             }
         }
@@ -224,13 +224,13 @@ impl crate::game::ClientGame<'_> {
     /// sliders as much as the controls' own. Writing the layout puts ~37 KB on shared storage after
     /// reading the default one back, ~50 ms a time on a POCO F6 Pro: the touch events that queued
     /// behind each write kept the game frozen for as long as a finger moved any slider, 0.1 to 3.5 s.
-    pub(in crate::game) fn mobile_options_apply(&mut self, save: bool) {
+    pub(in crate::game) fn mobile_options_apply(&mut self, lp: &mut crate::game::ClientTurn, save: bool) {
         if self.client.mobile.controls.settings != self.client.settings.touch {
             self.client.mobile.controls.settings = self.client.settings.touch.clone();
             self.client.mobile.touch_unsaved = true;
         }
         self.client.mobile.ui.menu_direct_pointer = self.client.settings.touch.virtual_mouse_hidden;
-        self.input_used(self.client.input_mode);
+        self.input_used(lp, self.client.input_mode);
         if save
             && std::mem::take(&mut self.client.mobile.touch_unsaved)
             && let Err(e) = self.client.mobile.controls.settings.save()
@@ -238,16 +238,16 @@ impl crate::game::ClientGame<'_> {
             log::warn!("Controls settings: {e}");
         }
     }
-    pub(in crate::game) fn mobile_options_open(&mut self) {
-        self.mobile_init();
+    pub(in crate::game) fn mobile_options_open(&mut self, lp: &mut crate::game::ClientTurn) {
+        self.mobile_init(lp);
         self.client.settings.touch = self.client.mobile.controls.settings.clone();
     }
-    fn mobile_init(&mut self) {
+    fn mobile_init(&mut self, lp: &mut crate::game::ClientTurn) {
         if self.client.mobile.loaded {
             return;
         }
         self.client.mobile.loaded = true;
-        self.input_used(self.client.input_mode);
+        self.input_used(lp, self.client.input_mode);
         if let Some(w) = &self.client.window.0 {
             sunrise_client::android_control_theme::set_android_dpi(w.scale_factor() as f32);
         }
@@ -264,14 +264,14 @@ impl crate::game::ClientGame<'_> {
     pub(in crate::game) fn mobile_keyboard_active(&self) -> bool {
         mobile_platform::active()
     }
-    pub(in crate::game) fn mobile_open_editor(&mut self) {
-        self.mobile_init();
-        self.android_release_touch_keys(true);
+    pub(in crate::game) fn mobile_open_editor(&mut self, lp: &mut crate::game::ClientTurn) {
+        self.mobile_init(lp);
+        self.android_release_touch_keys(lp, true);
         self.client.mobile.controls.open_editor();
-        self.capture(false);
+        self.capture(lp, false);
     }
     pub(in crate::game) fn mobile_frame(&mut self, events: &dyn super::event_loop::EventLoopCtl) {
-        self.mobile_init();
+        self.mobile_init(lp);
         self.client.mobile.ui.hub_visible = self.client.mobile.controls.settings.show_control_hub;
         self.client.mobile.ui.pause_in_background =
             self.client.settings.file.bool("pauseOnLostFocus");
@@ -288,7 +288,7 @@ impl crate::game::ClientGame<'_> {
         } else {
             0.
         };
-        self.android_poll_keyboard();
+        self.android_poll_keyboard(lp);
         let now = Instant::now();
         let dt = self
             .client
@@ -307,14 +307,14 @@ impl crate::game::ClientGame<'_> {
             .is_some_and(|old| old != in_menu)
             && self.client.screen != Screen::GameModeSwitcher
         {
-            self.android_release_touch_keys(true);
+            self.android_release_touch_keys(lp, true);
             self.client.pad.set_touch_state(Default::default());
         }
         let shown = self.touch_shown() || self.client.settings.keypad.enabled;
-        let context_use = self.touch_context_use();
+        let context_use = self.touch_context_use(lp);
         let rocket_boost = self.mobile_rocket_boost();
         let item_use = self.mobile_hold_uses_item();
-        let entity_use = self.touch_entity_accepts_use();
+        let entity_use = self.touch_entity_accepts_use(lp);
         let shield_available = self
             .held()
             .into_iter()
@@ -344,26 +344,24 @@ impl crate::game::ClientGame<'_> {
         tc.viewport(width, height);
         tc.safe_insets(width, height, crate::android::safe_insets());
         // `common` by name: `tc` holds the client side, and the Deref would borrow all of `self`.
-        let flying = self.common.player.as_ref().is_some_and(|p| p.flying);
+        let flying = lp.common.pl.player.as_ref().is_some_and(|p| p.flying);
         if shown && flying && !tc.vertical_movement {
             *self.client.vanilla_mappings.toggle_state_mut(0) =
                 sunrise_client::keymapping::KeyState::toggle(true, true);
             self.client.keys.remove(&KeyCode::ShiftLeft);
         }
         tc.set_vertical_movement(flying);
-        tc.swimming = self.common.player.as_ref().is_some_and(|p| p.swimming);
-        tc.mounted = self.common.riding.is_some();
+        tc.swimming = lp.common.pl.player.as_ref().is_some_and(|p| p.swimming);
+        tc.mounted = self.remote_riding().is_some();
         // Starling: the buttons show what the player is doing, not only a finger on them: a
         // toggled crouch or a sprint stays lit.
         let sneak_key = self.client.keys.raw(&KeyCode::ShiftLeft);
         tc.sneaking = sneak_key
             || (!flying
-                && self
-                    .common
-                    .player
+                && lp.common.pl.player
                     .as_ref()
                     .is_some_and(|p| p.local_crouching));
-        tc.sprinting = self.common.player.as_ref().is_some_and(|p| p.sprinting);
+        tc.sprinting = lp.common.pl.player.as_ref().is_some_and(|p| p.sprinting);
         tc.toggle_crouch = self.client.settings.toggle_crouch;
         tc.update_visibility(shown, dt);
         let editing = tc.editor.is_some() || self.client.mobile.ui.floating_menu;
@@ -395,11 +393,11 @@ impl crate::game::ClientGame<'_> {
         let debug = std::mem::take(&mut tc.debug_requested);
         let settings = std::mem::take(&mut tc.settings_requested);
         if let Some(held_use) = tap {
-            if self.pick_entity_hit().is_some()
+            if self.pick_entity_hit(lp).is_some()
                 && self.using.is_none()
                 && self.client.screen == Screen::Playing
             {
-                self.remote_start_attack();
+                self.remote_start_attack(lp);
             } else if !held_use && !rocket_boost {
                 state.triggers[0] = 1.;
             }
@@ -410,29 +408,29 @@ impl crate::game::ClientGame<'_> {
         for (requested, action) in [(chat, "key.chat"), (perspective, "key.togglePerspective")] {
             if requested
                 && let Err(e) = self
-                    .pad_action(action, true)
-                    .and_then(|()| self.pad_action(action, false))
+                    .pad_action(lp, action, true)
+                    .and_then(|()| self.pad_action(lp, action, false))
             {
                 log::warn!("Starling: touch {action}: {e:#}");
             }
         }
         if debug {
-            self.debug_key(KeyCode::F3, KeyAction::Press);
-            self.debug_key(KeyCode::F3, KeyAction::Release);
+            self.debug_key(lp, KeyCode::F3, KeyAction::Press);
+            self.debug_key(lp, KeyCode::F3, KeyAction::Release);
         }
         if settings {
             self.client.mobile.ui.floating_menu = false;
-            self.open_options(self.client.title.0.is_some());
-            self.capture(false);
+            self.open_options(lp, self.client.title.0.is_some());
+            self.capture(lp, false);
         }
 
-        self.android_custom_events();
-        self.android_virtual_mouse_clicks(events);
+        self.android_custom_events(lp);
+        self.android_virtual_mouse_clicks(lp, events);
         let ticking =
             self.client.title.0.is_none() && self.client.screen == Screen::Playing && !self.pause;
         for token in std::mem::take(&mut self.client.mobile.late_custom_releases) {
             if !ticking || self.client.mobile.custom_pressed_at.get(&token) != Some(&self.ticks) {
-                self.android_dispatch_custom_token(&token, false);
+                self.android_dispatch_custom_token(lp, &token, false);
             } else {
                 self.client.mobile.late_custom_releases.push(token);
             }
@@ -511,15 +509,15 @@ impl crate::game::ClientGame<'_> {
         }
     }
     pub(in crate::game) fn mobile_touch(
-        &mut self,
+        &mut self, lp: &mut crate::game::ClientTurn,
         t: &Touch,
         events: &dyn super::event_loop::EventLoopCtl,
         id: WindowId,
     ) {
-        self.mobile_init();
+        self.mobile_init(lp);
         let [w, h] = self.touch_size();
         if self.touch_menu_owns(t.id) {
-            self.android_menu_touch(t, events, id);
+            self.android_menu_touch(lp, t, events, id);
             return;
         }
         let mut b = HudBatch::new([w, h], self.client.settings.gui_scale_inputs());
@@ -552,7 +550,7 @@ impl crate::game::ClientGame<'_> {
             self.android_preset_typing(&out);
             return;
         }
-        match self.android_aux_touch(t, events, id) {
+        match self.android_aux_touch(lp, t, events, id) {
             Ok(true) => {
                 self.mobile_click_feedback();
                 return;
@@ -606,7 +604,7 @@ impl crate::game::ClientGame<'_> {
                 matches!(t.phase, TouchPhase::Ended | TouchPhase::Cancelled),
             )
         {
-            self.android_custom_events();
+            self.android_custom_events(lp);
             self.mobile_click_feedback();
             return;
         }
@@ -634,14 +632,14 @@ impl crate::game::ClientGame<'_> {
         if in_menu {
             if !self.client.mobile.ui.virtual_mouse
                 && !self.has_shift_down()
-                && self.slot_touch_event(events, id, t)
+                && self.slot_touch_event(lp, events, id, t)
             {
                 // A tap on a slot decides the keyboard as a tap beside the text field does: an
                 // item tapped after typing in a search puts it away.
-                self.keyboard_after_tap(t, [t.location.x as f32, t.location.y as f32]);
+                self.keyboard_after_tap(lp, t, [t.location.x as f32, t.location.y as f32]);
                 return;
             }
-            self.android_menu_touch(t, events, id);
+            self.android_menu_touch(lp, t, events, id);
             return;
         }
         let [left, top, right, bottom] = self.hud_safe_insets(&b);
@@ -658,7 +656,7 @@ impl crate::game::ClientGame<'_> {
             return;
         }
         if !self.client.captured && self.client.focused {
-            self.capture(true);
+            self.capture(lp, true);
         }
         self.client.mobile.controls.projectile_crosshair = self
             .held()
@@ -699,17 +697,17 @@ impl crate::game::ClientGame<'_> {
         }
         if turn != [0., 0.] {
             self.client.tutorial.mouse(turn[0] as f64, turn[1] as f64);
-            self.turn_player(turn[0] as f64 / 0.15, turn[1] as f64 / 0.15);
+            self.turn_player(lp, turn[0] as f64 / 0.15, turn[1] as f64 / 0.15);
         }
-        self.android_custom_events();
+        self.android_custom_events(lp);
     }
     pub(in crate::game) fn mobile_layout_command(
-        &mut self,
+        &mut self, lp: &mut crate::game::ClientTurn,
         words: &[&str],
     ) -> Result<Option<serde_json::Value>> {
-        self.mobile_init();
+        self.mobile_init(lp);
         match words.get(1).copied() {
-            Some("edit") => self.mobile_open_editor(),
+            Some("edit") => self.mobile_open_editor(lp),
             Some("done") => {
                 self.client.mobile.controls.editor = None;
                 self.client.mobile.controls.settings.save()?;
@@ -771,7 +769,7 @@ impl crate::game::ClientGame<'_> {
         }
         true
     }
-    fn android_show_keyboard(&mut self) {
+    fn android_show_keyboard(&mut self, lp: &mut crate::game::ClientTurn) {
         if self
             .client
             .mobile
@@ -795,16 +793,16 @@ impl crate::game::ClientGame<'_> {
                 &dlg.name_input
             });
         } else {
-            self.touch_request_keyboard();
+            self.touch_request_keyboard(lp);
         }
     }
     /// A key of the phone's keyboard. Sunrise took the controller's on-screen keyboard out (its
     /// `pad_osk_output`), so text goes in as the input method's (`ime_commit`, which offers it to
     /// the focused field), and Backspace and Enter as typed keys (`control_key_tap`, which every
     /// screen, prompt and editor takes). Close has no keyboard of the game's to close.
-    fn mobile_osk_output(&mut self, out: Output) {
+    fn mobile_osk_output(&mut self, lp: &mut crate::game::ClientTurn, out: Output) {
         match out {
-            Output::Text(s) => self.ime_commit(&s),
+            Output::Text(s) => self.ime_commit(lp, &s),
             Output::Backspace => self.control_key_tap(KeyCode::Backspace),
             Output::Enter => self.control_key_tap(KeyCode::Enter),
             Output::Close => {}
@@ -815,13 +813,13 @@ impl crate::game::ClientGame<'_> {
             }
         }
     }
-    fn android_poll_keyboard(&mut self) {
-        self.android_custom_events();
-        self.android_sync_pointer();
+    fn android_poll_keyboard(&mut self, lp: &mut crate::game::ClientTurn) {
+        self.android_custom_events(lp);
+        self.android_sync_pointer(lp);
         if let Some(ed) = &mut self.client.mobile.controls.editor
             && std::mem::take(&mut ed.keyboard_request)
         {
-            self.android_show_keyboard();
+            self.android_show_keyboard(lp);
         }
         for out in mobile_platform::poll() {
             let captured = if self.client.mobile.controls.editor.is_some() {
@@ -853,14 +851,14 @@ impl crate::game::ClientGame<'_> {
                 _ => None,
             };
             if let Some(token) = token {
-                self.android_custom_token_tap(&token);
+                self.android_custom_token_tap(lp, &token);
                 mobile_platform::hide();
                 continue;
             }
             if self.android_preset_typing(&out) {
                 continue;
             }
-            self.mobile_osk_output(out);
+            self.mobile_osk_output(lp, out);
         }
     }
 
@@ -925,13 +923,13 @@ impl crate::game::ClientGame<'_> {
                 }
             })
     }
-    pub(super) fn android_custom_events(&mut self) {
+    pub(super) fn android_custom_events(&mut self, lp: &mut crate::game::ClientTurn) {
         for (name, down) in self.client.mobile.controls.key_events() {
-            self.android_custom_token_edge(&name, down);
+            self.android_custom_token_edge(lp, &name, down);
         }
     }
 
-    pub(super) fn android_custom_token_edge(&mut self, token: &str, down: bool) {
+    pub(super) fn android_custom_token_edge(&mut self, lp: &mut crate::game::ClientTurn, token: &str, down: bool) {
         let ticking = self.client.title.0.is_none()
             && self.client.screen == Screen::Playing
             && !self.pause
@@ -945,7 +943,7 @@ impl crate::game::ClientGame<'_> {
                 .position(|t| t == token)
             {
                 let prev = self.client.mobile.late_custom_releases.remove(i);
-                self.android_dispatch_custom_token(&prev, false);
+                self.android_dispatch_custom_token(lp, &prev, false);
             }
             self.client
                 .mobile
@@ -966,24 +964,24 @@ impl crate::game::ClientGame<'_> {
             }
             return;
         }
-        self.android_dispatch_custom_token(token, down);
+        self.android_dispatch_custom_token(lp, token, down);
     }
 
-    pub(super) fn android_custom_token_tap(&mut self, token: &str) {
-        self.android_custom_token_edge(token, true);
+    pub(super) fn android_custom_token_tap(&mut self, lp: &mut crate::game::ClientTurn, token: &str) {
+        self.android_custom_token_edge(lp, token, true);
         if token != "mouse.virtual.toggle"
             && token != "mouse.scroll.up"
             && token != "mouse.scroll.down"
         {
-            self.android_custom_token_edge(token, false);
+            self.android_custom_token_edge(lp, token, false);
         }
     }
 
-    pub(super) fn android_dispatch_custom_token(&mut self, name: &str, down: bool) {
+    pub(super) fn android_dispatch_custom_token(&mut self, lp: &mut crate::game::ClientTurn, name: &str, down: bool) {
         self.client.last_input = Instant::now();
         self.client.pad.in_use = true;
         if down && !self.pad_in_menu() && !self.client.captured && self.client.focused {
-            self.capture(true);
+            self.capture(lp, true);
         }
         if self.client.screen == Screen::Options && self.options_waiting_for_key() {
             if !down {
@@ -992,18 +990,18 @@ impl crate::game::ClientGame<'_> {
             if let Some(mapping) = name.strip_prefix("action:") {
                 let default = sunrise_client::keybinds::KeyBinds::default_of(mapping);
                 if let Some(key) = sunrise_client::keybinds::key_code(default) {
-                    let _ = self.options_key(key, None);
+                    let _ = self.options_key(lp, key, None);
                 } else if let Some(button) = sunrise_client::keybinds::mouse_button(default) {
-                    let _ = self.options_bind_mouse(button);
+                    let _ = self.options_bind_mouse(lp, button);
                 }
                 return;
             }
             if let Some(button) = sunrise_client::keybinds::mouse_button(name) {
-                let _ = self.options_bind_mouse(button);
+                let _ = self.options_bind_mouse(lp, button);
                 return;
             }
             if let Some(key) = sunrise_client::keybinds::key_code(name) {
-                let _ = self.options_key(key, None);
+                let _ = self.options_key(lp, key, None);
                 return;
             }
         }
@@ -1054,9 +1052,9 @@ impl crate::game::ClientGame<'_> {
             }
             let default = sunrise_client::keybinds::KeyBinds::default_of(mapping);
             let result = if let Some(key) = sunrise_client::keybinds::key_code(default) {
-                self.mobile_mapped_key(key, down, key)
+                self.mobile_mapped_key(lp, key, down, key)
             } else if let Some(button) = sunrise_client::keybinds::mouse_button(default) {
-                self.android_custom_mouse(button, down)
+                self.android_custom_mouse(lp, button, down)
             } else {
                 Ok(())
             };
@@ -1064,12 +1062,12 @@ impl crate::game::ClientGame<'_> {
                 log::warn!("Custom touch action: {error}");
             }
             if down && self.client.screen == Screen::Chat {
-                self.android_show_keyboard();
+                self.android_show_keyboard(lp);
             }
             return;
         }
         if let Some(button) = sunrise_client::keybinds::mouse_button(name) {
-            if let Err(error) = self.android_custom_mouse(button, down) {
+            if let Err(error) = self.android_custom_mouse(lp, button, down) {
                 log::warn!("Custom mouse button: {error}");
             }
             return;
@@ -1094,7 +1092,7 @@ impl crate::game::ClientGame<'_> {
                             );
                         }
                     } else if let Some(id) = self.client.window.0.as_ref().map(|w| w.id()) {
-                        self.handle_window_event(
+                        self.handle_window_event(lp, 
                             &SyntheticLoop,
                             id,
                             WindowEvent::MouseWheel {
@@ -1135,7 +1133,7 @@ impl crate::game::ClientGame<'_> {
                     self.client.mobile.ui.menu_direct_pointer =
                         !self.client.mobile.ui.goy_in_game_mouse;
                 }
-                self.android_sync_pointer();
+                self.android_sync_pointer(lp);
                 self.android_touch_haptic(14);
             }
             return;
@@ -1154,7 +1152,7 @@ impl crate::game::ClientGame<'_> {
             && sunrise_client::keybinds::key_name(key)
                 == Some(self.client.settings.keys.get("key.fullscreen"))
         {
-            self.toggle_fullscreen();
+            self.toggle_fullscreen(lp);
             return;
         }
         if down && self.screenshot_shortcut(key, false) {
@@ -1165,13 +1163,13 @@ impl crate::game::ClientGame<'_> {
         } else {
             KeyAction::Release
         };
-        if self.debug_key(key, action) {
+        if self.debug_key(lp, key, action) {
             return;
         }
-        self.native_panel_key_event(key, down, false);
+        self.native_panel_key_event(lp, key, down, false);
         if self.client.screen == Screen::Options {
             if down {
-                let _ = self.options_key(key, None);
+                let _ = self.options_key(lp, key, None);
             }
             return;
         }
@@ -1206,10 +1204,10 @@ impl crate::game::ClientGame<'_> {
                                 | KeyCode::ControlRight
                         ) =>
                     {
-                        let _ = self.mobile_mapped_key(code, down, code);
+                        let _ = self.mobile_mapped_key(lp, code, down, code);
                     }
                     Err(button) => {
-                        let _ = self.android_custom_mouse(button, down);
+                        let _ = self.android_custom_mouse(lp, button, down);
                     }
                     _ => {}
                 }
@@ -1228,13 +1226,13 @@ impl crate::game::ClientGame<'_> {
                 return;
             }
             if self.client.screen == Screen::Inventory
-                && (self.merchant_key(key) || self.recipe_book_key(key))
+                && (self.merchant_key(lp, key) || self.recipe_book_key(lp, key))
             {
                 return;
             }
             if self.client.screen == Screen::Chat && self.client.title.0.is_none() {
                 self.client.keys.insert(key);
-                self.chat_key_code(key, None);
+                self.chat_key_code(lp, key, None);
                 return;
             }
             if self.client.title.0.is_some() {
@@ -1286,13 +1284,13 @@ impl crate::game::ClientGame<'_> {
         let translated = self.client.settings.keys.translate_all(key);
         if translated.is_empty() {
             if down && matches!(self.client.screen, Screen::Inventory | Screen::Creative) {
-                let _ = self.key_pressed(key, key);
+                let _ = self.key_pressed(lp, key, key);
             }
         } else {
             for mapped in translated {
                 let result = match mapped {
-                    Ok(code) => self.mobile_mapped_key(code, down, code),
-                    Err(button) => self.android_custom_mouse(button, down),
+                    Ok(code) => self.mobile_mapped_key(lp, code, down, code),
+                    Err(button) => self.android_custom_mouse(lp, button, down),
                 };
                 if let Err(error) = result {
                     log::warn!("Custom touch key: {error}");
@@ -1303,11 +1301,11 @@ impl crate::game::ClientGame<'_> {
             && matches!(key, KeyCode::KeyT | KeyCode::Slash)
             && self.client.screen == Screen::Chat
         {
-            self.android_show_keyboard();
+            self.android_show_keyboard(lp);
         }
         // After handling, as the window's and the socket's: the mods' key mappings hear the key.
         // A native mod's (Sunrise zoom on C, Supercam on F4) never heard a touch button's (#1083).
-        self.socket_key_input(key, if down { "down" } else { "up" });
+        self.socket_key_input(lp, key, if down { "down" } else { "up" });
     }
 
     pub(super) fn android_touch_haptic(&self, millis: u32) {
@@ -1320,7 +1318,7 @@ impl crate::game::ClientGame<'_> {
         }
     }
 
-    pub(super) fn android_set_virtual_mouse(&mut self, enabled: bool) {
+    pub(super) fn android_set_virtual_mouse(&mut self, lp: &mut crate::game::ClientTurn, enabled: bool) {
         if !enabled {
             self.client.mobile.ui.cancel_relative();
             for right in self.client.mobile.ui.release_all_mouse() {
@@ -1329,7 +1327,7 @@ impl crate::game::ClientGame<'_> {
                 } else {
                     MouseButton::Left
                 };
-                let _ = self.android_custom_mouse(button, false);
+                let _ = self.android_custom_mouse(lp, button, false);
             }
             self.client.mobile.ui.virtual_mouse = false;
             return;
@@ -1349,15 +1347,15 @@ impl crate::game::ClientGame<'_> {
     /// The file comes in whatever screen is up, Options among them (#1376): Options' copy of the
     /// touch settings follows, or closing Options put the copy it opened with (the protected
     /// Default) back over the imported preset and wrote it.
-    pub(super) fn touch_layout_imported(&mut self, preset: &std::path::Path) {
+    pub(super) fn touch_layout_imported(&mut self, lp: &mut crate::game::ClientTurn, preset: &std::path::Path) {
         use sunrise_client::android_controls::ControlStyle;
         let Some(id) = preset.file_stem().map(|s| s.to_string_lossy().into_owned()) else {
             return;
         };
         // Before the first frame's controls: their start copies Options' settings over them.
-        self.mobile_init();
+        self.mobile_init(lp);
         let home = std::path::Path::new(".");
-        self.android_release_touch_keys(true);
+        self.android_release_touch_keys(lp, true);
         self.client.mobile.controls.clear();
         if self.client.mobile.controls.settings.control_style != ControlStyle::GoyControl {
             self.client.mobile.ui.goy_in_game_mouse = false;
@@ -1377,12 +1375,12 @@ impl crate::game::ClientGame<'_> {
             .mobile
             .ui
             .refresh_presets_cache(ControlStyle::GoyControl);
-        self.android_sync_pointer();
+        self.android_sync_pointer(lp);
         self.client.settings.touch = self.client.mobile.controls.settings.clone();
     }
 
     /// State-driven Virtual Mouse visibility synchronization across MCPE and GoyControl.
-    pub(super) fn android_sync_pointer(&mut self) {
+    pub(super) fn android_sync_pointer(&mut self, lp: &mut crate::game::ClientTurn) {
         self.client.mobile.ui.pointer_off =
             !self.client.mobile.controls.settings.virtual_mouse_enabled;
         let in_menu = self.pad_in_menu();
@@ -1400,11 +1398,11 @@ impl crate::game::ClientGame<'_> {
             self.client.captured,
         );
         if self.client.mobile.ui.virtual_mouse != want {
-            self.android_set_virtual_mouse(want);
+            self.android_set_virtual_mouse(lp, want);
         }
     }
 
-    fn android_custom_mouse(&mut self, button: MouseButton, down: bool) -> Result<()> {
+    fn android_custom_mouse(&mut self, lp: &mut crate::game::ClientTurn, button: MouseButton, down: bool) -> Result<()> {
         // A press an inventory held (below) lets go wherever its release comes: the inventory
         // may have closed under the held button, and in play the button stayed held for good.
         if !down {
@@ -1415,7 +1413,7 @@ impl crate::game::ClientGame<'_> {
         }
         if self.client.screen == Screen::Options && self.options_waiting_for_mouse() {
             if down {
-                return self.options_bind_mouse(button);
+                return self.options_bind_mouse(lp, button);
             }
             return Ok(());
         }
@@ -1429,15 +1427,15 @@ impl crate::game::ClientGame<'_> {
                     .0
                     .as_ref()
                     .map_or(WindowId::dummy(), |w| w.id());
-                return self.android_menu_mouse(&SyntheticLoop, id, right, down);
+                return self.android_menu_mouse(lp, &SyntheticLoop, id, right, down);
             }
             return Ok(());
         }
         if !matches!(self.client.screen, Screen::Inventory | Screen::Creative) {
             if down && !self.client.captured && self.client.focused {
-                self.capture(true);
+                self.capture(lp, true);
             }
-            self.native_mouse_button_post(
+            self.native_mouse_button_post(lp, 
                 match button {
                     MouseButton::Left => 0,
                     MouseButton::Right => 1,
@@ -1460,12 +1458,12 @@ impl crate::game::ClientGame<'_> {
             self.mod_mappings_button(button, down);
             let mapped = self.client.settings.keys.translate_mouse_all(button);
             if mapped.is_empty() {
-                return self.play_mouse(button, down);
+                return self.play_mouse(lp, button, down);
             }
             for item in mapped {
                 match item {
-                    Err(b) => self.play_mouse(b, down)?,
-                    Ok(k) => self.mobile_mapped_key(k, down, k)?,
+                    Err(b) => self.play_mouse(lp, b, down)?,
+                    Ok(k) => self.mobile_mapped_key(lp, k, down, k)?,
                 }
             }
             return Ok(());
@@ -1477,7 +1475,7 @@ impl crate::game::ClientGame<'_> {
             .container_mouse_key(button, self.creative)
         {
             if down && self.carried.is_none() {
-                self.inventory_hotkey(key);
+                self.inventory_hotkey(lp, key);
             }
             return Ok(());
         }
@@ -1487,9 +1485,9 @@ impl crate::game::ClientGame<'_> {
                 == sunrise_client::keybinds::mouse_name(button)
             {
                 if down {
-                    self.inventory_pick_press();
+                    self.inventory_pick_press(lp);
                 } else {
-                    self.inventory_pick_release();
+                    self.inventory_pick_release(lp);
                 }
             }
             return Ok(());
@@ -1503,24 +1501,24 @@ impl crate::game::ClientGame<'_> {
         }
         if down {
             if self.client.screen == Screen::Creative {
-                self.click_creative(right);
+                self.click_creative(lp, right);
             } else {
-                self.inventory_press(right);
+                self.inventory_press(lp, right);
             }
         } else {
-            self.inventory_mouse_release(right);
+            self.inventory_mouse_release(lp, right);
             if self.client.screen == Screen::Creative && !right {
                 self.client.creative_screen.0.release();
             }
-            self.station_release();
+            self.station_release(lp);
             self.recipe_book_release();
-            self.loom_release();
+            self.loom_release(lp);
         }
         Ok(())
     }
 
     fn android_menu_mouse(
-        &mut self,
+        &mut self, lp: &mut crate::game::ClientTurn,
         events: &dyn super::event_loop::EventLoopCtl,
         id: WindowId,
         right: bool,
@@ -1532,7 +1530,7 @@ impl crate::game::ClientGame<'_> {
             MouseButton::Left
         };
         if matches!(self.client.screen, Screen::Inventory | Screen::Creative) {
-            self.android_custom_mouse(button, down)
+            self.android_custom_mouse(lp, button, down)
         } else {
             let id = if id == WindowId::dummy() {
                 self.client
@@ -1543,7 +1541,7 @@ impl crate::game::ClientGame<'_> {
             } else {
                 id
             };
-            self.menu_synthetic_event(
+            self.menu_synthetic_event(lp, 
                 events,
                 id,
                 WindowEvent::MouseInput {
@@ -1563,15 +1561,15 @@ impl crate::game::ClientGame<'_> {
             self.client.drag_button = down.then_some(button);
             if !right && !down {
                 self.touch_field_click();
-                if self.on_text_field() == Some(true) {
-                    self.android_show_keyboard();
+                if self.on_text_field(lp) == Some(true) {
+                    self.android_show_keyboard(lp);
                 }
             }
             Ok(())
         }
     }
     pub(super) fn android_aux_touch(
-        &mut self,
+        &mut self, lp: &mut crate::game::ClientTurn,
         t: &Touch,
         events: &dyn super::event_loop::EventLoopCtl,
         id: WindowId,
@@ -1583,19 +1581,19 @@ impl crate::game::ClientGame<'_> {
         {
             self.client.mobile.controls.consume_ignored(t.id, true);
             if last {
-                self.android_menu_mouse(events, id, right, false)?;
+                self.android_menu_mouse(lp, events, id, right, false)?;
             }
             return Ok(true);
         }
         if t.phase == TouchPhase::Cancelled {
             self.client.mobile.ui.cancel();
-            self.android_release_touch_keys(true);
+            self.android_release_touch_keys(lp, true);
             return Ok(true);
         }
         if t.phase == TouchPhase::Ended && self.client.mobile.ui.owns_key(t.id) {
             self.client.mobile.controls.consume_ignored(t.id, true);
             if let Some(key) = self.client.mobile.ui.key_up(t.id) {
-                self.android_key_up(key);
+                self.android_key_up(lp, key);
             }
             return Ok(true);
         }
@@ -1648,10 +1646,10 @@ impl crate::game::ClientGame<'_> {
                 InGameMenuAction::Close => {}
                 InGameMenuAction::OpenControlEditor => {
                     self.client.mobile.controls.open_editor();
-                    self.android_sync_pointer();
+                    self.android_sync_pointer(lp);
                 }
                 InGameMenuAction::SetControlStyle(style) => {
-                    self.android_release_touch_keys(true);
+                    self.android_release_touch_keys(lp, true);
                     self.client.mobile.ui.goy_in_game_mouse = false;
                     self.client.mobile.controls.clear();
                     self.client
@@ -1662,7 +1660,7 @@ impl crate::game::ClientGame<'_> {
                     self.client.mobile.ui.goy_mode =
                         style == sunrise_client::android_controls::ControlStyle::GoyControl;
                     self.client.mobile.ui.refresh_presets_cache(style);
-                    self.android_sync_pointer();
+                    self.android_sync_pointer(lp);
                 }
                 InGameMenuAction::SelectPreset(preset_id) => {
                     let cur_style = self.client.mobile.controls.settings.control_style;
@@ -1817,7 +1815,7 @@ impl crate::game::ClientGame<'_> {
                     self.client.mobile.controls.settings.inventory_controls =
                         !self.client.mobile.controls.settings.inventory_controls;
                     let _ = self.client.mobile.controls.settings.save();
-                    self.android_sync_pointer();
+                    self.android_sync_pointer(lp);
                 }
                 InGameMenuAction::ToggleVibrate | InGameMenuAction::ToggleUiVibrate => {
                     let ui = matches!(menu_act, InGameMenuAction::ToggleUiVibrate);
@@ -1870,7 +1868,7 @@ impl crate::game::ClientGame<'_> {
                     self.client.mobile.controls.settings.virtual_mouse_hidden = true;
                     self.client.mobile.ui.goy_in_game_mouse = false;
                     let _ = self.client.mobile.controls.settings.save();
-                    self.android_sync_pointer();
+                    self.android_sync_pointer(lp);
                 }
                 InGameMenuAction::SetVirtualMouseSpeed(spd) => {
                     self.client
@@ -1934,18 +1932,18 @@ impl crate::game::ClientGame<'_> {
                     let _ = self.client.mobile.controls.settings.save();
                 }
                 InGameMenuAction::TriggerKey(key) => {
-                    if !self.debug_key(key, KeyAction::Press) {
-                        self.key_pressed(key, key)?;
+                    if !self.debug_key(lp, key, KeyAction::Press) {
+                        self.key_pressed(lp, key, key)?;
                     }
-                    self.debug_key(key, KeyAction::Release);
+                    self.debug_key(lp, key, KeyAction::Release);
                     if matches!(key, KeyCode::KeyT | KeyCode::Slash)
                         && self.client.screen == Screen::Chat
                     {
-                        self.android_show_keyboard();
+                        self.android_show_keyboard(lp);
                     }
                 }
                 InGameMenuAction::OpenKeyboard => {
-                    self.android_show_keyboard();
+                    self.android_show_keyboard(lp);
                 }
                 InGameMenuAction::ForceKill => {
                     let _ = self.client.mobile.controls.settings.save();
@@ -1959,14 +1957,14 @@ impl crate::game::ClientGame<'_> {
                     if self.client.title.0.is_some() || self.player.is_none() {
                         events.exit();
                     } else {
-                        self.begin_closing_save(true)?;
+                        self.begin_closing_save(lp, true)?;
                     }
                 }
                 InGameMenuAction::OpenLogs => {
                     // Logs are private to the app; the SAF provider shares the Reports
                     // folder the diagnostics exporter writes into.
                     if !mobile_platform::open_documents("reports") {
-                        self.client_system_message(sunrise_client::text::Text::literal(
+                        self.client_system_message(lp, sunrise_client::text::Text::literal(
                             "Could not open Reports. Logs are in the game folder's logs/ directory.",
                         ));
                     }
@@ -2035,8 +2033,8 @@ impl crate::game::ClientGame<'_> {
                     self.client.mobile.ui.pause_in_background = next;
                 }
                 InGameMenuAction::SendCustomInput(token) => {
-                    self.android_sync_pointer();
-                    self.android_custom_token_tap(&token);
+                    self.android_sync_pointer(lp);
+                    self.android_custom_token_tap(lp, &token);
                 }
             }
             // Hub actions edit the live controls while Options edits its copy.
@@ -2067,30 +2065,30 @@ impl crate::game::ClientGame<'_> {
                         let now = self.client.mobile.ui.key_held(KeyCode::F3);
                         if !was && now {
                             self.client.physical_keys.insert(KeyCode::F3);
-                            self.debug_key(KeyCode::F3, KeyAction::Press);
+                            self.debug_key(lp, KeyCode::F3, KeyAction::Press);
                         }
                         if was && !now {
-                            self.android_key_up(KeyCode::F3);
+                            self.android_key_up(lp, KeyCode::F3);
                         }
                     }
                     Action::Pick => {
-                        self.play_mouse(MouseButton::Middle, true)?;
-                        self.play_mouse(MouseButton::Middle, false)?;
+                        self.play_mouse(lp, MouseButton::Middle, true)?;
+                        self.play_mouse(lp, MouseButton::Middle, false)?;
                     }
                     Action::DebugCombo(key) => {
                         let held = self.client.mobile.ui.key_held(KeyCode::F3);
                         if !held {
-                            self.debug_key(KeyCode::F3, KeyAction::Press);
+                            self.debug_key(lp, KeyCode::F3, KeyAction::Press);
                         }
-                        self.debug_key(key, KeyAction::Press);
-                        self.debug_key(key, KeyAction::Release);
+                        self.debug_key(lp, key, KeyAction::Press);
+                        self.debug_key(lp, key, KeyAction::Release);
                         if !held {
-                            self.debug_key(KeyCode::F3, KeyAction::Release);
+                            self.debug_key(lp, KeyCode::F3, KeyAction::Release);
                         }
                     }
                     Action::MouseButton(right) => {
                         if self.client.mobile.ui.press_mouse(t.id, right) {
-                            self.android_menu_mouse(events, id, right, true)?;
+                            self.android_menu_mouse(lp, events, id, right, true)?;
                         }
                     }
                     Action::VirtualMouse => {
@@ -2100,10 +2098,10 @@ impl crate::game::ClientGame<'_> {
                             self.client.inv_clicks = Default::default();
                             self.client.inv_drag = None;
                             self.client.creative_screen.0.release();
-                            self.loom_release();
+                            self.loom_release(lp);
                         }
                         for right in self.client.mobile.ui.release_all_mouse() {
-                            self.android_menu_mouse(events, id, right, false)?;
+                            self.android_menu_mouse(lp, events, id, right, false)?;
                         }
                         self.client.mobile.ui.cancel();
                         self.client.mobile.ui.menu_direct_pointer =
@@ -2112,7 +2110,7 @@ impl crate::game::ClientGame<'_> {
                             self.client.mobile.ui.menu_direct_pointer;
                         self.client.settings.touch = self.client.mobile.controls.settings.clone();
                         self.client.mobile.controls.settings.save()?;
-                        self.android_sync_pointer();
+                        self.android_sync_pointer(lp);
                     }
                     Action::More => {
                         self.client.mobile.ui.expanded = !self.client.mobile.ui.expanded
@@ -2121,7 +2119,7 @@ impl crate::game::ClientGame<'_> {
                         if mobile_platform::active() {
                             mobile_platform::hide();
                         } else {
-                            self.android_show_keyboard();
+                            self.android_show_keyboard(lp);
                         }
                     }
                     Action::Key(key) => {
@@ -2143,20 +2141,20 @@ impl crate::game::ClientGame<'_> {
                                 self.client.mobile.ui.toggle_modifier(key)
                             };
                             if !self.pad_in_menu() {
-                                self.mobile_mapped_key(key, down, key)?;
+                                self.mobile_mapped_key(lp, key, down, key)?;
                             }
                         } else {
                             if !self.client.mobile.ui.key_down(t.id, key) {
                                 return Ok(true);
                             }
                             self.client.physical_keys.insert(key);
-                            if !self.debug_key(key, KeyAction::Press) {
-                                self.key_pressed(key, key)?;
+                            if !self.debug_key(lp, key, KeyAction::Press) {
+                                self.key_pressed(lp, key, key)?;
                             }
                             if matches!(key, KeyCode::KeyT | KeyCode::Slash)
                                 && self.client.screen == Screen::Chat
                             {
-                                self.android_show_keyboard();
+                                self.android_show_keyboard(lp);
                             }
                         }
                     }
@@ -2189,21 +2187,21 @@ impl crate::game::ClientGame<'_> {
         handled
     }
 
-    pub(super) fn android_key_up(&mut self, key: KeyCode) {
+    pub(super) fn android_key_up(&mut self, lp: &mut crate::game::ClientTurn, key: KeyCode) {
         if self.client.mobile.custom_keys.contains(&key) {
             return;
         }
         self.client.physical_keys.remove(&key);
         self.client.keys.remove(&key);
-        self.debug_key(key, KeyAction::Release);
+        self.debug_key(lp, key, KeyAction::Release);
     }
-    pub(super) fn android_release_touch_keys(&mut self, cancelled: bool) {
+    pub(super) fn android_release_touch_keys(&mut self, lp: &mut crate::game::ClientTurn, cancelled: bool) {
         self.client.mobile.ui.clear_modifiers();
         if cancelled && matches!(self.client.screen, Screen::Inventory | Screen::Creative) {
             self.client.inv_clicks = Default::default();
             self.client.inv_drag = None;
             self.client.creative_screen.0.release();
-            self.loom_release();
+            self.loom_release(lp);
         }
         self.client.mobile.ui.cancel_relative();
         for right in self.client.mobile.ui.release_all_mouse() {
@@ -2212,7 +2210,7 @@ impl crate::game::ClientGame<'_> {
             } else {
                 MouseButton::Left
             };
-            if let Err(error) = self.android_custom_mouse(button, false) {
+            if let Err(error) = self.android_custom_mouse(lp, button, false) {
                 log::warn!("Release virtual mouse: {error}");
             }
         }
@@ -2223,17 +2221,17 @@ impl crate::game::ClientGame<'_> {
             self.client.mobile.controls.clear();
             self.client.mobile.touch_aim = None;
         }
-        self.android_custom_events();
+        self.android_custom_events(lp);
         for key in self.client.mobile.ui.release_keys() {
             if cancelled && key == KeyCode::F3 {
                 self.client.physical_keys.remove(&key);
                 self.client.debug_keys.modifier_down = false;
                 self.client.debug_keys.used_debug_key_as_modifier = false;
                 if self.client.screen == Screen::GameModeSwitcher {
-                    self.close_gamemode_switcher(false);
+                    self.close_gamemode_switcher(lp, false);
                 }
             } else {
-                self.android_key_up(key);
+                self.android_key_up(lp, key);
             }
         }
     }
@@ -2244,12 +2242,12 @@ impl crate::game::ClientGame<'_> {
         }
     }
     pub(super) fn android_menu_touch(
-        &mut self,
+        &mut self, lp: &mut crate::game::ClientTurn,
         t: &Touch,
         events: &dyn super::event_loop::EventLoopCtl,
         id: WindowId,
     ) {
-        self.android_sync_pointer();
+        self.android_sync_pointer(lp);
         let point = [t.location.x as f32, t.location.y as f32];
         if self.touch_menu_owns(t.id)
             || (self.client.screen == Screen::Options
@@ -2258,12 +2256,12 @@ impl crate::game::ClientGame<'_> {
         {
             let [w, h] = self.touch_size();
             let slop = sunrise_client::touch::slop(w as f32, h as f32);
-            self.touch_menu_pointer(events, id, t, point, slop);
+            self.touch_menu_pointer(lp, events, id, t, point, slop);
             self.android_menu_touch_release(t.phase);
             return;
         }
         if self.client.mobile.ui.virtual_mouse {
-            self.android_virtual_touch(t, events, id);
+            self.android_virtual_touch(lp, t, events, id);
             return;
         }
         let Some(b) = self.gui_batch() else {
@@ -2284,7 +2282,7 @@ impl crate::game::ClientGame<'_> {
             .ui
             .direct_pointer(t.id, p, t.phase, track);
         if let Some(start) = self.client.mobile.ui.take_slider_press() {
-            self.handle_window_event(
+            self.handle_window_event(lp, 
                 events,
                 id,
                 WindowEvent::CursorMoved {
@@ -2293,7 +2291,7 @@ impl crate::game::ClientGame<'_> {
                 },
                 InputOrigin::User,
             );
-            self.handle_window_event(
+            self.handle_window_event(lp, 
                 events,
                 id,
                 WindowEvent::MouseInput {
@@ -2304,7 +2302,7 @@ impl crate::game::ClientGame<'_> {
                 InputOrigin::User,
             );
         }
-        self.handle_window_event(
+        self.handle_window_event(lp, 
             events,
             id,
             WindowEvent::CursorMoved {
@@ -2315,7 +2313,7 @@ impl crate::game::ClientGame<'_> {
         );
         if direct {
             if t.phase != TouchPhase::Moved {
-                self.handle_window_event(
+                self.handle_window_event(lp, 
                     events,
                     id,
                     WindowEvent::MouseInput {
@@ -2330,7 +2328,7 @@ impl crate::game::ClientGame<'_> {
                     InputOrigin::User,
                 );
             }
-            self.keyboard_after_tap(t, [t.location.x as f32, t.location.y as f32]);
+            self.keyboard_after_tap(lp, t, [t.location.x as f32, t.location.y as f32]);
             self.android_menu_touch_release(t.phase);
             return;
         }
@@ -2349,7 +2347,7 @@ impl crate::game::ClientGame<'_> {
             Gesture::Tap => {
                 let field = mobile_platform::field_at(p);
                 for state in [ElementState::Pressed, ElementState::Released] {
-                    self.handle_window_event(
+                    self.handle_window_event(lp, 
                         events,
                         id,
                         WindowEvent::MouseInput {
@@ -2361,9 +2359,9 @@ impl crate::game::ClientGame<'_> {
                     );
                 }
                 // A tap that opened a screen did not tap its focused box (Create New World's name).
-                let opened = self.keyboard_after_tap(t, [t.location.x as f32, t.location.y as f32]);
+                let opened = self.keyboard_after_tap(lp, t, [t.location.x as f32, t.location.y as f32]);
                 if (field && !opened) || self.client.sign_edit.is_some() {
-                    self.android_show_keyboard();
+                    self.android_show_keyboard(lp);
                 }
             }
             Gesture::Scroll(y) if self.client.screen == Screen::Options => {
@@ -2374,7 +2372,7 @@ impl crate::game::ClientGame<'_> {
                     y,
                 );
             }
-            Gesture::Scroll(y) => self.handle_window_event(
+            Gesture::Scroll(y) => self.handle_window_event(lp, 
                 events,
                 id,
                 WindowEvent::MouseWheel {
@@ -2392,7 +2390,7 @@ impl crate::game::ClientGame<'_> {
         self.android_menu_touch_release(t.phase);
     }
     pub(super) fn android_virtual_touch(
-        &mut self,
+        &mut self, lp: &mut crate::game::ClientTurn,
         t: &Touch,
         events: &dyn super::event_loop::EventLoopCtl,
         id: WindowId,
@@ -2414,7 +2412,7 @@ impl crate::game::ClientGame<'_> {
             !self.client.mobile.ui.mouse_held(),
         );
         self.client.cursor = (position[0], position[1]);
-        self.handle_window_event(
+        self.handle_window_event(lp, 
             events,
             id,
             WindowEvent::CursorMoved {
@@ -2436,7 +2434,7 @@ impl crate::game::ClientGame<'_> {
                     scrolled,
                 );
             } else {
-                self.handle_window_event(
+                self.handle_window_event(lp, 
                     events,
                     id,
                     WindowEvent::MouseWheel {
@@ -2453,21 +2451,21 @@ impl crate::game::ClientGame<'_> {
             }
         }
         if t.phase == TouchPhase::Ended {
-            self.android_virtual_mouse_clicks(events);
+            self.android_virtual_mouse_clicks(lp, events);
         }
     }
     pub(super) fn android_virtual_mouse_clicks(
-        &mut self,
+        &mut self, lp: &mut crate::game::ClientTurn,
         events: &dyn super::event_loop::EventLoopCtl,
     ) {
         if !self.client.focused || !self.client.mobile.ui.virtual_mouse {
             self.client.mobile.ui.cancel_relative();
             if self.client.mobile.ui.relative_hold(false) == Some(false) {
-                self.android_virtual_button(events, MouseButton::Right, false);
+                self.android_virtual_button(lp, events, MouseButton::Right, false);
             }
             for right in self.client.mobile.ui.release_all_mouse() {
                 if let Some(id) = self.client.window.0.as_ref().map(|w| w.id())
-                    && let Err(error) = self.android_menu_mouse(events, id, right, false)
+                    && let Err(error) = self.android_menu_mouse(lp, events, id, right, false)
                 {
                     log::warn!("Release virtual mouse: {error}");
                 }
@@ -2478,7 +2476,7 @@ impl crate::game::ClientGame<'_> {
         // between drag with it. The release comes even after the screen closed.
         let in_menu = self.pad_in_menu();
         if let Some(down) = self.client.mobile.ui.relative_hold(in_menu) {
-            self.android_virtual_button(events, MouseButton::Right, down);
+            self.android_virtual_button(lp, events, MouseButton::Right, down);
         }
         if !in_menu {
             return;
@@ -2491,12 +2489,12 @@ impl crate::game::ClientGame<'_> {
         } else {
             MouseButton::Left
         };
-        self.android_virtual_button(events, button, true);
-        self.android_virtual_button(events, button, false);
+        self.android_virtual_button(lp, events, button, true);
+        self.android_virtual_button(lp, events, button, false);
         if !right {
             self.touch_field_click();
-            if self.on_text_field() == Some(true) {
-                self.android_show_keyboard();
+            if self.on_text_field(lp) == Some(true) {
+                self.android_show_keyboard(lp);
             }
         }
     }
@@ -2505,17 +2503,17 @@ impl crate::game::ClientGame<'_> {
     /// inventories take it through their own path (`android_custom_mouse`), which records it as
     /// held the same way, so the pointer's moves drag the quick craft over their slots too.
     fn android_virtual_button(
-        &mut self,
+        &mut self, lp: &mut crate::game::ClientTurn,
         events: &dyn super::event_loop::EventLoopCtl,
         button: MouseButton,
         down: bool,
     ) {
         if matches!(self.client.screen, Screen::Inventory | Screen::Creative) {
-            if let Err(e) = self.android_custom_mouse(button, down) {
+            if let Err(e) = self.android_custom_mouse(lp, button, down) {
                 log::warn!("Virtual mouse button: {e}");
             }
         } else if let Some(id) = self.client.window.0.as_ref().map(|w| w.id()) {
-            self.handle_window_event(
+            self.handle_window_event(lp, 
                 events,
                 id,
                 WindowEvent::MouseInput {
@@ -2540,7 +2538,7 @@ impl super::event_loop::EventLoopCtl for SyntheticLoop {
 }
 
 impl crate::game::ClientGame<'_> {
-    pub(super) fn touch_entity_accepts_use(&mut self) -> bool {
+    pub(super) fn touch_entity_accepts_use(&mut self, lp: &mut crate::game::ClientTurn) -> bool {
         if [
             self.boat_hit().map(|h| h.1),
             self.cart_hit().map(|h| h.1),
@@ -2556,12 +2554,12 @@ impl crate::game::ClientGame<'_> {
         self.mob_hit()
             .filter(|(_, distance, _)| self.before_block(*distance))
             .is_some_and(|(i, _, _)| {
-                self.remote_mob_would_take(i, sunrise_client::first_person::Hand::Main)
-                    || self.remote_mob_would_take(i, sunrise_client::first_person::Hand::Off)
+                self.remote_mob_would_take(lp, i, sunrise_client::first_person::Hand::Main)
+                    || self.remote_mob_would_take(lp, i, sunrise_client::first_person::Hand::Off)
             })
     }
-    pub(super) fn touch_context_use(&mut self) -> bool {
-        if self.touch_entity_accepts_use()
+    pub(super) fn touch_context_use(&mut self, lp: &mut crate::game::ClientTurn) -> bool {
+        if self.touch_entity_accepts_use(lp)
             || [
                 self.boat_hit().map(|h| h.1),
                 self.cart_hit().map(|h| h.1),

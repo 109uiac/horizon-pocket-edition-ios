@@ -528,7 +528,7 @@ impl crate::game::ClientGame<'_> {
     }
 
     /// What decides the frame rate, as the player set it and the renderer took it.
-    fn perf_lab_setup(&self) -> Value {
+    fn perf_lab_setup(&self, lp: &crate::game::ClientTurn) -> Value {
         let s = &self.client.settings;
         let h = &s.sunrise;
         let d = |v: &dyn std::fmt::Debug| format!("{v:?}");
@@ -566,7 +566,7 @@ impl crate::game::ClientGame<'_> {
             "battery": h.battery,
             "vsync": s.vsync,
             "max_fps": s.max_fps,
-            "fps_limit": self.framerate_limit(),
+            "fps_limit": self.framerate_limit(lp),
             "smooth_lighting": s.smooth_lighting,
             "clouds": s.clouds,
             "particles": s.particles,
@@ -611,11 +611,11 @@ impl crate::game::ClientGame<'_> {
     }
 
     /// Each frame, after it was drawn (`sample`: its time, CPU and GPU ms) or not.
-    pub(super) fn perf_lab_frame(&mut self, sample: Option<(f32, f32, Option<f32>)>) {
+    pub(super) fn perf_lab_frame(&mut self, lp: &mut crate::game::ClientTurn, sample: Option<(f32, f32, Option<f32>)>) {
         if !self.client.perf_lab.loaded {
             self.client.perf_lab.load();
         }
-        self.perf_calibrate_frame();
+        self.perf_calibrate_frame(lp);
         if let Some(r) = self.client.renderer.0.as_mut() {
             self.client.perf_lab.apply(r);
         }
@@ -632,7 +632,7 @@ impl crate::game::ClientGame<'_> {
                     .is_none_or(|t| now.duration_since(t) >= CHECK_EVERY)
             {
                 self.client.perf_lab.checked = Some(now);
-                let setup = self.perf_lab_setup();
+                let setup = self.perf_lab_setup(lp);
                 self.client.perf_lab.enter(setup);
             }
             if self
@@ -673,9 +673,9 @@ impl crate::game::ClientGame<'_> {
                     self.client.perf_lab.dirty = true;
                 }
                 self.client.perf_lab.played += f64::from(frame) / 1000.0;
-                self.perf_lab_guided_frame(frame, cpu, gpu);
+                self.perf_lab_guided_frame(lp, frame, cpu, gpu);
             }
-            self.perf_lab_test_build_frame();
+            self.perf_lab_test_build_frame(lp);
         }
         if self
             .client
@@ -689,7 +689,7 @@ impl crate::game::ClientGame<'_> {
 
     /// A test build starts the guided test on its own once per version, and sends its setups
     /// now and then.
-    fn perf_lab_test_build_frame(&mut self) {
+    fn perf_lab_test_build_frame(&mut self, lp: &mut crate::game::ClientTurn) {
         if self.client.perf_lab.played < AUTO_START_SECONDS {
             return;
         }
@@ -702,7 +702,7 @@ impl crate::game::ClientGame<'_> {
         {
             self.client.perf_lab.guided_done = Some(app);
             self.client.perf_lab.save_choices();
-            self.client_system_message(Text::literal(lang::get("starling.perf.guided.intro")));
+            self.client_system_message(lp, Text::literal(lang::get("starling.perf.guided.intro")));
             self.perf_lab_guided_start();
         }
     }
@@ -727,7 +727,7 @@ impl crate::game::ClientGame<'_> {
 
     /// One counted frame of the guided test: it adds to the way of drawing in play, and tells
     /// the player where the test is, once a second, above the hotbar.
-    fn perf_lab_guided_frame(&mut self, frame: f32, cpu: f32, gpu: Option<f32>) {
+    fn perf_lab_guided_frame(&mut self, lp: &mut crate::game::ClientTurn, frame: f32, cpu: f32, gpu: Option<f32>) {
         let Some(g) = self.client.perf_lab.guided.as_mut() else {
             return;
         };
@@ -764,13 +764,13 @@ impl crate::game::ClientGame<'_> {
             self.client.titles.set_overlay(Text::literal(line), false);
         }
         if finished {
-            self.perf_lab_guided_finish();
+            self.perf_lab_guided_finish(lp);
         }
     }
 
     /// The guided test ends: the player's choices come back, and the fastest way of drawing is
     /// offered where it beat the device's own.
-    fn perf_lab_guided_finish(&mut self) {
+    fn perf_lab_guided_finish(&mut self, lp: &mut crate::game::ClientTurn) {
         let Some(g) = self.client.perf_lab.guided.take() else {
             return;
         };
@@ -796,7 +796,7 @@ impl crate::game::ClientGame<'_> {
         } else {
             lang::tr("starling.perf.guided.done_auto", &[&format!("{own:.0}")])
         };
-        self.client_system_message(Text::literal(message));
+        self.client_system_message(lp, Text::literal(message));
         log::info!("Starling: guided performance test done");
     }
 
@@ -1440,12 +1440,12 @@ impl crate::game::ClientGame<'_> {
     }
 
     /// The calibration page's button `index` was tapped.
-    pub(super) fn perf_calibrate_button(&mut self, index: u8) {
+    pub(super) fn perf_calibrate_button(&mut self, lp: &mut crate::game::ClientTurn, index: u8) {
         if !self.client.perf_lab.loaded {
             self.client.perf_lab.load();
         }
         match self.perf_calibrate_buttons().get(usize::from(index)) {
-            Some(0) => self.perf_calibrate_start(),
+            Some(0) => self.perf_calibrate_start(lp),
             Some(1) => {
                 let c = self.client.perf_lab.choices;
                 self.client.perf_lab.choose(Choices {
@@ -1463,7 +1463,7 @@ impl crate::game::ClientGame<'_> {
 
     /// Starts Calibrate...: the options close, and its thread opens the test world over the
     /// title screen through the game's own command queue.
-    fn perf_calibrate_start(&mut self) {
+    fn perf_calibrate_start(&mut self, lp: &mut crate::game::ClientTurn) {
         if self.perf_calibrate_blocked().is_some() {
             return;
         }
@@ -1509,7 +1509,7 @@ impl crate::game::ClientGame<'_> {
         });
         if self.client.screen == Screen::Options
             && let Err(e) =
-                self.handle_option_events(vec![sunrise_client::options_ui::Event::Close])
+                self.handle_option_events(lp, vec![sunrise_client::options_ui::Event::Close])
         {
             log::warn!("Starling: calibration: {e}");
         }
@@ -1524,7 +1524,7 @@ impl crate::game::ClientGame<'_> {
     /// way of drawing it asks for, its stop when the player opens a menu, pauses or leaves the
     /// game, its line over the hotbar once a second, and once it is done, out of the test world,
     /// the world deleted, and its end.
-    fn perf_calibrate_frame(&mut self) {
+    fn perf_calibrate_frame(&mut self, lp: &mut crate::game::ClientTurn) {
         let Some(shared) = self
             .client
             .perf_lab
@@ -1591,7 +1591,7 @@ impl crate::game::ClientGame<'_> {
             run.told = Some(now);
         }
         if out {
-            self.perf_calibrate_leave_world();
+            self.perf_calibrate_leave_world(lp);
         }
         if tell {
             let line = match progress {
@@ -1625,7 +1625,7 @@ impl crate::game::ClientGame<'_> {
                     .as_mut()
                     .and_then(|run| run.result.take());
                 if let Some(result) = result {
-                    self.perf_calibrate_done(result);
+                    self.perf_calibrate_done(lp, result);
                 }
             }
         }
@@ -1633,7 +1633,7 @@ impl crate::game::ClientGame<'_> {
 
     /// The run is over and the test world gone: what it found is put in use and saved (or the
     /// player's choices come back), and its page opens again over the title screen.
-    fn perf_calibrate_done(&mut self, result: Result<Calibrated, String>) {
+    fn perf_calibrate_done(&mut self, lp: &mut crate::game::ClientTurn, result: Result<Calibrated, String>) {
         let Some(run) = self.client.perf_lab.calibration.take() else {
             return;
         };
@@ -1652,7 +1652,7 @@ impl crate::game::ClientGame<'_> {
         }
         self.client.perf_lab.save_choices();
         if self.client.title.0.is_some() {
-            self.open_options_at(true, Page::PerfCalibration);
+            self.open_options_at(lp, true, Page::PerfCalibration);
         }
     }
 
@@ -1712,8 +1712,8 @@ impl crate::game::ClientGame<'_> {
 
     /// Out of the test world for the title screen, as the pause menu's Save and Quit to Title
     /// (`execute_pause_action`): the run waits for the title, then deletes the world.
-    fn perf_calibrate_leave_world(&mut self) {
-        if let Err(e) = self.close_world() {
+    fn perf_calibrate_leave_world(&mut self, lp: &mut crate::game::ClientTurn) {
+        if let Err(e) = self.close_world(lp) {
             log::warn!("Starling: calibration: leaving the test world: {e}");
         }
     }

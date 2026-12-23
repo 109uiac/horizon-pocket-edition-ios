@@ -250,7 +250,7 @@ fn occupant_removed(lp: &crate::game::server_side::ServerTurn, at: ServerOccupan
 
 impl crate::game::ServerGame<'_> {
     /// One level tick's walk over the tick list: each entity or player that was listed when it began and still is, in listing order, then the transfers its turns raised.
-    pub fn tick_entities_walk(&mut self, lp: Lp<'_>, running: bool) -> Result<()> {
+    pub fn tick_entities_walk(&mut self, lp: &mut crate::game::server_side::ServerTurn, lp: Lp<'_>, running: bool) -> Result<()> {
         let _span = sunrise_level::spans::guard("tick_entities_walk");
         if let Some(writes) = &mut lp.common.lv.world.path_writes {
             writes.clear();
@@ -340,7 +340,7 @@ impl crate::game::ServerGame<'_> {
 
     /// One turn, then its passengers, as `ServerLevel.tickNonPassenger` and `tickPassenger` do.
     fn tick_turn(
-        &mut self,
+        &mut self, lp: &mut crate::game::server_side::ServerTurn,
         lp: Lp<'_>,
         frame: &TurnFrame<()>,
         hooks: &mut HookRound,
@@ -408,7 +408,7 @@ impl crate::game::ServerGame<'_> {
 
     /// The single seam every turn runs through: `rideTick`'s reset for a passenger, `baseTick`, the family's tick, then the passenger's seat.
     fn turn_seam(
-        &mut self,
+        &mut self, lp: &mut crate::game::server_side::ServerTurn,
         lp: Lp<'_>,
         frame: &TurnFrame<()>,
         body: impl FnOnce(&mut Self, Lp<'_>) -> Result<()>,
@@ -431,7 +431,7 @@ impl crate::game::ServerGame<'_> {
     }
 
     /// `rideTick`'s reset: a passenger starts its turn with no motion and no fall.
-    fn ride_tick_enter(&mut self, lp: Lp<'_>, at: ServerOccupant) {
+    fn ride_tick_enter(&mut self, lp: &crate::game::server_side::ServerTurn, lp: Lp<'_>, at: ServerOccupant) {
         let ServerOccupant::Entity(key) = at else {
             return;
         };
@@ -454,12 +454,12 @@ impl crate::game::ServerGame<'_> {
     }
 
     /// `rideTick`'s end: the vehicle positions the passenger it just ticked.
-    fn ride_tick_leave(&mut self, lp: Lp<'_>, vehicle: ServerOccupant, at: ServerOccupant) {
+    fn ride_tick_leave(&mut self, lp: &mut crate::game::server_side::ServerTurn, lp: Lp<'_>, vehicle: ServerOccupant, at: ServerOccupant) {
         self.position_passenger(lp, vehicle, at);
     }
 
     /// `Entity.baseTick` for an entity and a player; the store detaches riders and each family's body runs the other parts.
-    fn base_tick_occupant(&mut self, lp: Lp<'_>, at: ServerOccupant) {
+    fn base_tick_occupant(&mut self, lp: &mut crate::game::server_side::ServerTurn, lp: Lp<'_>, at: ServerOccupant) {
         if occupant_removed(lp, at) {
             return;
         }
@@ -471,7 +471,7 @@ impl crate::game::ServerGame<'_> {
     }
 
     /// `if (boardingCooldown > 0) --boardingCooldown`, for a mob's own count.
-    fn base_boarding_cooldown(&mut self, lp: Lp<'_>, at: ServerOccupant) {
+    fn base_boarding_cooldown(&mut self, lp: &mut crate::game::server_side::ServerTurn, lp: Lp<'_>, at: ServerOccupant) {
         if let ServerOccupant::Entity(key) = at
             && let Some(mob) = lp.common.lv.bodies.mobs.get_mut(key)
         {
@@ -517,7 +517,7 @@ impl crate::game::ServerGame<'_> {
     }
 
     /// Each of the 25 families' own tick, run inside a turn after `baseTick`.
-    fn tick_entity_body(&mut self, lp: Lp<'_>, key: EntityKey, family: Family) -> Result<()> {
+    fn tick_entity_body(&mut self, lp: &mut crate::game::server_side::ServerTurn, lp: Lp<'_>, key: EntityKey, family: Family) -> Result<()> {
         let result = self.run_entity_body(lp, key, family);
         let item_update_heard = family == Family::Item
             && mod_api::__private::has_part_hook(mod_api::HookId::OnEntityItemUpdate);
@@ -527,7 +527,7 @@ impl crate::game::ServerGame<'_> {
         result
     }
 
-    fn run_entity_body(&mut self, lp: Lp<'_>, key: EntityKey, family: Family) -> Result<()> {
+    fn run_entity_body(&mut self, lp: &mut crate::game::server_side::ServerTurn, lp: Lp<'_>, key: EntityKey, family: Family) -> Result<()> {
         match family {
             Family::Mob => self.tick_mob_body(lp, key),
             Family::Item => Ok(self.tick_item_body(lp, key)?),

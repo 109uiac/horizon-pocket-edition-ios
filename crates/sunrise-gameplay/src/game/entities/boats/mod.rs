@@ -791,7 +791,7 @@ impl crate::game::ServerGame<'_> {
                 if let Some(velocity) =
                     snowflake_velocity(known, lp.common.lv.world.random.get_mut())
                 {
-                    self.lan_snowflake([pos.x, f64::from(cell[1] + 1), pos.z], velocity, lp);
+                    self.lan_snowflake(lp, [pos.x, f64::from(cell[1] + 1), pos.z], velocity, lp);
                 }
             }
         }

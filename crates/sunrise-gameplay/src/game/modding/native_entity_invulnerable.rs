@@ -30,7 +30,7 @@ impl crate::game::ServerGame<'_> {
                     host.hub.guests.iter().any(|g| {
                         g.entity_id == id
                             && sunrise_sim::lan::GuestRead::of(g, &players)
-                                .is_some_and(|g| g.creative())
+                                .is_some_and(|g| g.creative(lp))
                     })
                 }))
     }
@@ -271,7 +271,7 @@ impl crate::game::ServerGame<'_> {
             Some(Target::Player) => lp.common.pl.creative,
             Some(Target::Guest(conn)) => self
                 .command_guest_read(lp, conn)
-                .is_some_and(|g| g.creative()),
+                .is_some_and(|g| g.creative(lp)),
             _ => false,
         }
     }

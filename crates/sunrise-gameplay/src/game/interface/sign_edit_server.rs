@@ -572,7 +572,7 @@ impl crate::game::ServerGame<'_> {
                 .iter()
                 .filter_map(|g| sunrise_sim::lan::GuestRead::of(g, &records))
                 .any(|g| {
-                    g.uuid == who && g.within_interaction_range(&self.common.loop_context, at, 4.0)
+                    g.uuid == who && g.within_interaction_range(lp, &self.common.loop_context, at, 4.0)
                 })
         })
     }

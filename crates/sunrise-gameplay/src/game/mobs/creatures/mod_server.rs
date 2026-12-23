@@ -2196,7 +2196,7 @@ impl crate::game::ServerGame<'_> {
                     at,
                     count,
                     speed,
-                } => self.server_landing_dust(
+                } => self.server_landing_dust(lp, 
                     state,
                     Vec3::new(at[0], at[1], at[2]),
                     count,
@@ -2243,7 +2243,7 @@ impl crate::game::ServerGame<'_> {
                 } => {
                     if let Some(ty) = sunrise_level::particle_options::ParticleType::from_name(kind)
                     {
-                        self.server_level_particles(
+                        self.server_level_particles(lp, 
                             &sunrise_sim::lan::server_effects::ServerParticle::simple(ty),
                             at,
                             spread,
@@ -2260,7 +2260,7 @@ impl crate::game::ServerGame<'_> {
                     speed,
                     count,
                 } => {
-                    self.server_level_particles(
+                    self.server_level_particles(lp, 
                         &sunrise_sim::lan::server_effects::ServerParticle::item(
                             sunrise_items::items::ItemStack::new(item, 1),
                         ),
@@ -3477,7 +3477,7 @@ impl crate::game::ServerGame<'_> {
                     if let Some(ty) = sunrise_level::particle_options::ParticleType::from_name(kind)
                     {
                         if ty == sunrise_level::particle_options::ParticleType::SonicBoom {
-                            self.lan_sonic_boom(
+                            self.lan_sonic_boom(lp, 
                                 &sunrise_sim::lan::server_effects::ServerParticle::simple(ty),
                                 at,
                                 lp,
@@ -7593,7 +7593,7 @@ impl crate::game::ServerGame<'_> {
                 f64::from(pos.y + 1),
                 f64::from(pos.z) + r.next_double(),
             ];
-            self.server_level_particles(
+            self.server_level_particles(lp, 
                 &sunrise_sim::lan::server_effects::ServerParticle::simple(ParticleType::Splash),
                 splash,
                 [0.0; 3],
@@ -7601,7 +7601,7 @@ impl crate::game::ServerGame<'_> {
                 1,
                 lp,
             );
-            self.server_level_particles(
+            self.server_level_particles(lp, 
                 &sunrise_sim::lan::server_effects::ServerParticle::simple(ParticleType::Bubble),
                 bubble,
                 [0.0, 0.01, 0.0],
@@ -7620,7 +7620,7 @@ impl crate::game::ServerGame<'_> {
         height: f64,
     ) {
         let at = [at[0], at[1] + 0.5 * height, at[2]];
-        self.server_level_particles(
+        self.server_level_particles(lp, 
             &sunrise_sim::lan::server_effects::ServerParticle::simple(ParticleType::Explosion),
             at,
             [0.0; 3],

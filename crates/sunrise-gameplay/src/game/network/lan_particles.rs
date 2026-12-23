@@ -344,7 +344,7 @@ impl crate::game::ServerGame<'_> {
             "server_landing_dust called on Client role"
         );
         let at = [at.x, at.y, at.z];
-        self.server_level_particles(
+        self.server_level_particles(lp, 
             &ServerParticle::block(ParticleType::Block, state),
             at,
             [0.0; 3],
@@ -603,7 +603,7 @@ impl crate::game::ServerGame<'_> {
         // Leave sounds queued by callbacks for the next flush.
         for sound in std::mem::take(&mut self.server.pending_native_sounds) {
             if let Some(resolved) = self.resolve_native_sound(lp, sound) {
-                self.send_resolved_native_sound(&resolved, lp);
+                self.send_resolved_native_sound(lp, &resolved, lp);
             }
         }
     }
@@ -614,7 +614,7 @@ impl crate::game::ServerGame<'_> {
             return;
         }
         for request in std::mem::take(&mut self.server.pending_particles) {
-            self.server_send_particles(request, lp);
+            self.server_send_particles(lp, request, lp);
         }
     }
 

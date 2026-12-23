@@ -333,13 +333,13 @@ impl crate::game::ServerGame<'_> {
         if !state.perf.capturing() {
             let wait_start = Instant::now();
             let (behind, idle) =
-                self.with_turn(|g, lp| g.wait_for_next_server_tick(lp, next, paused));
+                self.with_turn(lp, |g, lp| g.wait_for_next_server_tick(lp, next, paused));
             return (wait_start, behind, idle, Instant::now());
         }
-        self.with_turn(|g, lp| g.poll_server_memory_snapshot(lp, state));
+        self.with_turn(lp, |g, lp| g.poll_server_memory_snapshot(lp, state));
         let wait_start = Instant::now();
         let (behind, idle) =
-            self.with_turn(|g, lp| g.wait_for_next_server_tick_with::<true>(lp, next, paused));
+            self.with_turn(lp, |g, lp| g.wait_for_next_server_tick_with::<true>(lp, next, paused));
         // `MinecraftServer.finishMeasuringTaskExecutionTime` ends the wait phase before reporting.
         let tick_end = Instant::now();
         state

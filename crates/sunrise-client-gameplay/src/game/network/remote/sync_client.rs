@@ -658,7 +658,7 @@ impl crate::game::ClientGame<'_> {
         }
 
         // Starling: a short teleport back is a correction, logged and counted for the stick.
-        let moved_from = self.common.player.as_ref().map(|player| player.position);
+        let moved_from = lp.common.pl.player.as_ref().map(|player| player.position);
         match lp.common.pl.player.as_mut() {
             Some(player) => {
                 player.position = position;
@@ -737,7 +737,7 @@ impl crate::game::ClientGame<'_> {
             r.starling.told_rotation.set(Some((yaw, pitch)));
         }
         if let Some(from) = moved_from {
-            self.remote_setback(
+            self.remote_setback(lp, 
                 [from.x, from.y, from.z],
                 [position.x, position.y, position.z],
                 p.teleport,
@@ -816,7 +816,7 @@ impl crate::game::ClientGame<'_> {
         for (slot, stack) in changed {
             self.send_creative_item_add(lp, slot, stack);
         }
-        self.remote_creative_grid_sync();
+        self.remote_creative_grid_sync(lp);
     }
 
     pub fn remote_tab_players(

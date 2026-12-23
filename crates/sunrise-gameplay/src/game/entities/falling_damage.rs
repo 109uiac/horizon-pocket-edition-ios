@@ -161,7 +161,7 @@ impl crate::game::ServerGame<'_> {
                             host.hub.here(level, g)
                                 && g.loaded
                                 && !g.body.death.dead
-                                && !g.creative()
+                                && !g.creative(lp)
                                 && !g.spectator()
                                 && bounds.intersects(g.bounds())
                         })

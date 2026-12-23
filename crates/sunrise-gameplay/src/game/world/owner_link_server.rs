@@ -103,7 +103,7 @@ impl crate::game::ServerGame<'_> {
             }
             OwnerRequest::MarkServerCapture(name) => self.mark_server_capture(&name),
             OwnerRequest::Control(request) => self.serve_control_request(lp, request),
-            OwnerRequest::SaveForBackground => self.save_for_background_here(),
+            OwnerRequest::SaveForBackground => self.save_for_background_here(lp),
             #[cfg(any())]
             OwnerRequest::InTest(task) => task(self),
             #[cfg(feature = "test-support")]

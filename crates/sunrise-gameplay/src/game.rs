@@ -1108,7 +1108,7 @@ pub use server_side::native_guest_turn_tests;
 impl ServerGame<'_> {
     /// Takes the root level and the resting player into a turn, runs `f`, and puts both back, on unwind too.
     pub fn with_turn<R>(
-        &mut self,
+        &mut self, lp: &crate::game::server_side::ServerTurn,
         f: impl FnOnce(&mut Self, &mut server_side::ServerTurn) -> R,
     ) -> R {
         let mut turn = self
@@ -1121,7 +1121,7 @@ impl ServerGame<'_> {
             Ok(_) => Ok(()),
             Err(_) => self.server.players.check_no_frames(),
         };
-        let lease_rest = self.check_console_lease(&turn);
+        let lease_rest = self.check_console_lease(lp, &turn);
         let links = self.check_guest_links();
         let player_faults = self.apply_player_rest_faults([player_rest, frames, lease_rest, links]);
         let release = self.release_turn(turn);

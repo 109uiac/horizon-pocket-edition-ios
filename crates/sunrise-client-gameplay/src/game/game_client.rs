@@ -2017,7 +2017,7 @@ impl crate::game::ClientGame<'_> {
         origin: input_trace::InputOrigin,
     ) -> bool {
         // Starling: the phone's keypad and the held modifiers (starling.rs).
-        if self.platform_keypad_event(event_loop, &mut event) {
+        if self.platform_keypad_event(lp, event_loop, &mut event) {
             return false;
         }
         self.platform_held_modifiers(&event);
@@ -2834,17 +2834,17 @@ impl crate::game::ClientGame<'_> {
                             }
                         }
                         r.gpu_times.clear();
-                        self.platform_frame_hint(rendered, cpu);
+                        self.platform_frame_hint(lp, rendered, cpu);
                     }
                     if let Some(sample) = diagnostic_sample {
-                        let context = self.diagnostic_context();
+                        let context = self.diagnostic_context(lp);
                         crate::performance::submit(sample, context);
                     }
                     self.platform_diagnostic_heartbeat();
                     if let Some((frame, cpu, gpu)) = lab_sample {
                         self.stats_frame(frame, cpu, gpu);
                     }
-                    self.perf_lab_frame(lab_sample);
+                    self.perf_lab_frame(lp, lab_sample);
                     self.limit_frame(limit);
                     let paused = self.pauses_game();
                     if paused != self.common.pause {
@@ -3174,7 +3174,7 @@ impl crate::game::ClientGame<'_> {
                 );
                 self.draw_preset_editor(lp, &mut batch);
             }
-            self.draw_title_player(&mut batch);
+            self.draw_title_player(lp, &mut batch);
             // ScreenEvent.Render.Post over the title's own screens: a mod draws
             // over them here (a banner over Create New World, say), and the
             // toasts still come after, as over any screen.
@@ -3675,7 +3675,7 @@ impl crate::game::ClientGame<'_> {
 
             // players stayed unloaded until Options was opened.
             self.flush_skin_slots();
-            self.update_remote_skins();
+            self.update_remote_skins(lp);
             self.publish_tab_object_skins();
         }
         let drawn = self.draw_screen_with_pre_hook(lp, &mut batch);
@@ -4835,7 +4835,7 @@ impl crate::game::ClientGame<'_> {
             .clone()
             .ok_or("no window for graphics recovery")?;
         log::warn!("Sunrise: rebuilding the renderer after graphics device loss");
-        self.shader_pack_lost_device();
+        self.shader_pack_lost_device(lp);
         // Drop the old surface and device before opening another on this window.
         let mut old = self
             .client
@@ -5202,7 +5202,7 @@ impl crate::game::ClientGame<'_> {
                     .facts()
                     .get(lp.common.lv.world.block(block[0], block[1], block[2]))
                     .solid_render);
-        let (menu_blur_cache, kept_menu) = self.menu_blur_cache();
+        let (menu_blur_cache, kept_menu) = self.menu_blur_cache(lp);
         // The bounded section graph runs on its worker while the frame is prepared, even when
         // smart culling is off (`SectionOcclusionGraph.runUpdates`).
         let effective_render_distance = self.effective_render_distance();
@@ -5569,7 +5569,7 @@ impl crate::game::ClientGame<'_> {
             )
         });
         if reload_overlay.is_none() {
-            self.flush_ime(&mut hud);
+            self.flush_ime(lp, &mut hud);
         }
         self.resolve_inline_profiles(&hud.inline_profiles);
         pr.lap("pr_hud");
@@ -6144,7 +6144,7 @@ impl crate::game::ClientGame<'_> {
             && sunrise_client::hud::fallback_to_shared_map_atlas()
         {
             log::warn!("Map pages: rebuilding the shared atlas after allocation failure");
-            self.reload_packs();
+            self.reload_packs(lp);
         }
         let _cleanup = spans::guard("pr_cleanup");
         // A frame the surface refused (occluded, lost, timed out) is `Ok(false)`.
@@ -6246,7 +6246,7 @@ impl crate::game::ClientGame<'_> {
                     }));
             }
             if left && self.title_player_at(self.client.cursor) {
-                self.press_title_player();
+                self.press_title_player(lp);
                 return Ok(true);
             }
             if !matches!(button, MouseButton::Left | MouseButton::Middle) {

@@ -35,7 +35,7 @@ impl crate::game::ClientGame<'_> {
             .unwrap_or_else(|| self.common.res.items());
         let max = |s: &ItemStack| catalog.get(&s.item).map_or(64, |i| i.max_stack);
         sunrise_client::creative::click_display(
-            &mut self.common.carried,
+            &mut lp.common.pl.carried,
             None,
             max,
             i32::from(right),
@@ -48,7 +48,7 @@ impl crate::game::ClientGame<'_> {
     /// A finger lets go over Bedrock Inventory's item window with a stack it brought from the
     /// inventory window (the one its press held): the stack goes back to the tab, as on Bedrock,
     /// clicked on the cell under it or, between the cells, on an empty one. True when it did.
-    pub(in crate::game) fn creative_catalog_release(&mut self, right: bool) -> bool {
+    pub(in crate::game) fn creative_catalog_release(&mut self, lp: &mut crate::game::ClientTurn, right: bool) -> bool {
         if self.client.screen != Screen::Creative
             || !self.has_touch()
             || self.client.bedrock_items.is_none()
@@ -72,10 +72,10 @@ impl crate::game::ClientGame<'_> {
         // The press's drag ends here, and the item window takes the release.
         self.client.inv_drag = None;
         self.client.inv_clicks.cancel_drag();
-        self.bedrock_side(self.client.cursor.0, batch.width);
-        match self.slot_at(&batch, self.client.cursor.0, self.client.cursor.1) {
+        self.bedrock_side(lp, self.client.cursor.0, batch.width);
+        match self.slot_at(lp, &batch, self.client.cursor.0, self.client.cursor.1) {
             Some(slot) => {
-                self.click_open_inventory(
+                self.click_open_inventory(lp, 
                     Some(slot),
                     i32::from(right),
                     sunrise_client::menu::Input::Pickup,
@@ -91,7 +91,7 @@ impl crate::game::ClientGame<'_> {
     /// Bedrock Inventory: the window of the two the rest of the game works with, the inventory's
     /// (`panel`) or the item tab's, for a GUI `width` wide. Too narrow for both, or with the Survival
     /// Inventory tab chosen, there is one window, in the middle, as without it.
-    pub(super) fn bedrock_show(&mut self, panel: bool, width: f32) {
+    pub(super) fn bedrock_show(&mut self, lp: &mut crate::game::ClientTurn, panel: bool, width: f32) {
         let screen = &mut self.client.creative_screen.0;
         let items = self.client.bedrock_items.unwrap_or(screen.selected_index());
         let inventory = screen.tabs.iter().position(|t| t.inventory);
@@ -120,24 +120,24 @@ impl crate::game::ClientGame<'_> {
         // The switch happens inside the touch or click that hit-tests next (`slot_at`), which
         // reads the screen's build: build it now for the window just chosen, not at the next
         // frame, or the touch finds no slot there and counts as outside the window (a drop).
-        self.build_screen();
+        self.build_screen(lp);
     }
 
     /// The window the GUI position `x` is over becomes the one worked with; a stack being shared
     /// out stays in the one it started in.
-    pub(in crate::game) fn bedrock_side(&mut self, x: f32, width: f32) {
+    pub(in crate::game) fn bedrock_side(&mut self, lp: &mut crate::game::ClientTurn, x: f32, width: f32) {
         if self.client.inv_drag.is_none() {
-            self.bedrock_show(x >= width / 2.0, width);
+            self.bedrock_show(lp, x >= width / 2.0, width);
         }
     }
 
     /// The window that shows `slot` becomes the one worked with.
-    pub(in crate::game) fn bedrock_for_slot(&mut self, slot: usize) {
+    pub(in crate::game) fn bedrock_for_slot(&mut self, lp: &mut crate::game::ClientTurn, slot: usize) {
         if CREATIVE_SHIFT.get() == 0.0 {
             return;
         }
         let width = self.interface_batch(self.touch_size()).width;
-        self.bedrock_show(slot < Creative::DISPLAY, width);
+        self.bedrock_show(lp, slot < Creative::DISPLAY, width);
     }
 }
 
@@ -159,15 +159,15 @@ mod tests {
                 .position(|tab| tab.inventory)
                 .unwrap();
             creative.select(inventory);
-            game.common.craft_size = 2;
-            game.common.craft_grid[0] = Some(ItemStack::new("minecraft:oak_log", 1));
+            lp.common.pl.craft_size = 2;
+            lp.common.pl.craft_grid[0] = Some(ItemStack::new("minecraft:oak_log", 1));
             let pickup = sunrise_sim::menu::Input::Pickup;
             assert!(game.click_open_inventory(Some(200), 0, pickup));
             assert_eq!(
-                game.common.carried,
+                lp.common.pl.carried,
                 Some(ItemStack::new("minecraft:oak_planks", 4))
             );
-            assert_eq!(game.common.craft_grid[0], None);
+            assert_eq!(lp.common.pl.craft_grid[0], None);
         });
     }
 }

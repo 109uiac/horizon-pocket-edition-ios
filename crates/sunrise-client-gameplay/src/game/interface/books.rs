@@ -289,7 +289,7 @@ impl ClientGame<'_> {
             // which leaves the inventory or the creative tabs as Escape does.
             match self.client.screen {
                 Screen::Inventory => {
-                    self.close_container_client();
+                    self.close_container_client(lp);
                     self.client.screen = Screen::Playing;
                 }
                 Screen::Creative => {

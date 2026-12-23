@@ -1827,7 +1827,7 @@ impl crate::game::ServerGame<'_> {
         let at = access.motion.pos;
         if access
             .game
-            .rain_falls_on(&*access.lp, at, access.item.bounds_at(at).max_position().y)
+            .rain_falls_on(lp, &*access.lp, at, access.item.bounds_at(at).max_position().y)
         {
             *access.motion.fire = (*access.motion.fire).min(0);
         }

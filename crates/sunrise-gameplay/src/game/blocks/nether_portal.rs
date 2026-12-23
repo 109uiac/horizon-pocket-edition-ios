@@ -1880,9 +1880,9 @@ impl crate::game::ServerGame<'_> {
             let from =
                 from.unwrap_or_else(|| game.server.portals.before.get(&id).copied().unwrap_or(to));
             if let Some(pos) =
-                game.swept_portal(turn, from, to, width, height, &mut portal_sections)
+                game.swept_portal(lp, turn, from, to, width, height, &mut portal_sections)
             {
-                inside.push((id, pos, game.dimension_changing_delay(turn, id)));
+                inside.push((id, pos, game.dimension_changing_delay(lp, turn, id)));
             }
         }
         lp.common.lv.portal_sections = portal_sections;

@@ -320,7 +320,7 @@ impl crate::game::ServerGame<'_> {
         if bubbles > 0 {
             let bubble =
                 sunrise_sim::lan::server_effects::ServerParticle::simple(ParticleType::Bubble);
-            self.server_level_particles(&bubble, at, [0.5; 3], 0.0, bubbles as u32, lp);
+            self.server_level_particles(lp, &bubble, at, [0.5; 3], 0.0, bubbles as u32, lp);
         }
         false
     }

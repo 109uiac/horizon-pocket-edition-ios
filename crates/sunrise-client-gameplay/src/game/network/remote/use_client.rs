@@ -243,7 +243,7 @@ impl crate::game::ClientGame<'_> {
         let mut ctx = self.block_place_context(lp, hit, &stack.item, self.remote_shift_down());
 
         // Starling: the look a finger aims with (tap to interact), not the view's.
-        let (aim_yaw, aim_pitch) = self.interaction_rotation();
+        let (aim_yaw, aim_pitch) = self.interaction_rotation(lp);
         if let sunrise_world::level::PlacementSource::Player { yaw, pitch, .. } = &mut ctx.source {
             (*yaw, *pitch) = (aim_yaw, aim_pitch);
         }
@@ -491,9 +491,7 @@ impl crate::game::ClientGame<'_> {
         // Starling: the touch controls' shield raises whichever hand holds one, and nothing else.
         #[cfg(target_os = "android")]
         if self.client.mobile.touch_shield {
-            let hand = if self
-                .common
-                .offhand
+            let hand = if lp.common.pl.offhand
                 .as_ref()
                 .is_some_and(|s| self.blocks_attacks(s).is_some())
             {
@@ -501,7 +499,7 @@ impl crate::game::ClientGame<'_> {
             } else {
                 Hand::Main
             };
-            if self.remote_use_item(hand) {
+            if self.remote_use_item(lp, hand) {
                 self.client.heights.item_used(hand);
             }
             return;

@@ -10,9 +10,9 @@ impl crate::game::ServerGame<'_> {
     /// Starling: the game left the screen on a phone (`ClientGame::save_for_background`), on the
     /// integrated server's thread between two ticks: the autosave's save, nothing waiting for the
     /// files, and the log says when they are written.
-    pub(in crate::game) fn save_for_background_here(&mut self) {
+    pub(in crate::game) fn save_for_background_here(&mut self, lp: &mut crate::game::server_side::ServerTurn) {
         let started = Instant::now();
-        match self.save_game_with(false) {
+        match self.save_game_with(lp, false) {
             Ok(()) => {
                 let mut saves = self.server.levels.0.parked_saves();
                 saves.push(self.server.save.0.clone());

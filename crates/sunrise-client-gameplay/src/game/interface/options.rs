@@ -193,7 +193,7 @@ impl crate::game::ClientGame<'_> {
                     return Err(format!("{key} does not take {value}; it stays {before}").into());
                 }
                 self.client.settings.sunrise = graphics;
-                self.handle_option_events(vec![Event::Changed])?;
+                self.handle_option_events(lp, vec![Event::Changed])?;
                 let now = after.split_once(':').map_or("", |(_, v)| v).to_owned();
                 // The worker pool and the graphics API are made once, at start.
                 let restart = matches!(*key, "workers" | "graphicsApi");
@@ -260,7 +260,7 @@ impl crate::game::ClientGame<'_> {
         page: Page,
     ) {
         #[cfg(target_os = "android")]
-        self.mobile_options_open();
+        self.mobile_options_open(lp);
         // Gameplay keys must not stay held behind the options screen, where
         // bindings can also change before the physical key is released.
         self.clear_device_keys();
@@ -356,7 +356,7 @@ impl crate::game::ClientGame<'_> {
         }
         self.poll_diagnostics();
         self.perf_calibrate_page();
-        self.show_skin_cloud();
+        self.show_skin_cloud(lp);
         let mut ui = std::mem::take(&mut self.client.chat_ui.options);
         let cursor = self.options_pointer(&mut ui);
         self.client.chat_ui.options = ui;
@@ -384,7 +384,7 @@ impl crate::game::ClientGame<'_> {
             cursor,
         );
         #[cfg(target_os = "android")]
-        self.draw_wardrobe_preview(batch);
+        self.draw_wardrobe_preview(lp, batch);
         self.draw_screen_phase(
             lp,
             batch,
@@ -636,10 +636,10 @@ impl crate::game::ClientGame<'_> {
             match e {
                 Event::DiagnosticsExport => self.export_diagnostics(),
                 Event::DiagnosticsOpen => self.open_diagnostics(),
-                Event::DiagnosticsRecord => self.toggle_diagnostic_recording(),
+                Event::DiagnosticsRecord => self.toggle_diagnostic_recording(lp),
                 Event::DiagnosticsGpu => self.toggle_diagnostic_gpu(),
                 Event::PerfLab(i) => self.perf_lab_next(i),
-                Event::Calibrate(i) => self.perf_calibrate_button(i),
+                Event::Calibrate(i) => self.perf_calibrate_button(lp, i),
                 Event::ButtonClick => self.play_audio_button_click(lp),
                 Event::DebugEntriesChanged => self.client.debug_entries.0.invalidate(),
                 Event::Changed => {
@@ -670,7 +670,7 @@ impl crate::game::ClientGame<'_> {
                 // (`Changed`).
                 Event::SliderDrag => {
                     #[cfg(target_os = "android")]
-                    self.mobile_options_apply(false);
+                    self.mobile_options_apply(lp, false);
                     self.apply_settings(lp);
                 }
                 // Options.createSoundSliderOptionInstance: the preview plays
@@ -697,13 +697,13 @@ impl crate::game::ClientGame<'_> {
                     // A drag that ended without a release (`Changed`) still has its touch settings
                     // written.
                     #[cfg(target_os = "android")]
-                    self.mobile_options_apply(true);
+                    self.mobile_options_apply(lp, true);
                     self.client
                         .settings
                         .save(&sunrise_gameplay_common::game::options_path());
 
                     // The mods switched on the Mods page, in one reload (`switch_mods`).
-                    self.switch_mods(true);
+                    self.switch_mods(lp, true);
                     self.leave_options(lp);
                 }
                 Event::Language(code) => {
@@ -770,7 +770,7 @@ impl crate::game::ClientGame<'_> {
                     self.client.screen = Screen::Playing;
                     // The press that opened it drags nothing in the editor.
                     self.client.drag_button = None;
-                    self.open_touch_editor();
+                    self.open_touch_editor(lp);
                 }
                 // The Mods screen's links go through ConfirmLinkScreen, back to the options.
                 Event::OpenLink(url) => self.confirm_untrusted_link(lp, &url, Screen::Options),
@@ -894,7 +894,7 @@ impl crate::game::ClientGame<'_> {
                 }
                 SkinAction::SaveWardrobe { cape, skin } => {
                     #[cfg(target_os = "android")]
-                    self.save_wardrobe(cape, skin);
+                    self.save_wardrobe(lp, cape, skin);
                     #[cfg(not(target_os = "android"))]
                     let _ = (cape, skin);
                 }

@@ -2304,7 +2304,7 @@ impl crate::game::ServerGame<'_> {
             let award = match lp.pl.combat.0.blast_guest {
                 Some(conn) => self
                     .command_guest_read(lp, conn)
-                    .is_some_and(|g| !g.creative() && !g.spectator()),
+                    .is_some_and(|g| !g.creative(lp) && !g.spectator()),
                 None => {
                     lp.pl.combat.0.blast_owner_player
                         && !lp.common.pl.creative

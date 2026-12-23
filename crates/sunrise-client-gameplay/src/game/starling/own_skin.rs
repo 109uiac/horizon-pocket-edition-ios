@@ -459,10 +459,10 @@ impl crate::game::ClientGame<'_> {
     }
 
     /// Skin Customization's account rows follow the playing profile and its upload.
-    pub(in crate::game) fn show_skin_cloud(&mut self) {
+    pub(in crate::game) fn show_skin_cloud(&mut self, lp: &mut crate::game::ClientTurn) {
         self.client.chat_ui.options.skin_cloud = sunrise_client::accounts::skin_cloud();
         #[cfg(target_os = "android")]
-        self.show_wardrobe();
+        self.show_wardrobe(lp);
     }
 
     /// Skin Customization's upload: the chosen skin, written anew, to the playing Microsoft
@@ -531,13 +531,13 @@ impl crate::game::ClientGame<'_> {
 
     /// A press on the title screen's player: Customize... opens Skin Customization, the player
     /// itself only turns while dragged (a tap there does nothing, so a drag never opens it).
-    pub(in crate::game) fn press_title_player(&mut self) {
+    pub(in crate::game) fn press_title_player(&mut self, lp: &mut crate::game::ClientTurn) {
         if self.on_title_player(self.client.cursor) {
             self.client.own_skin.title_drag =
                 Some((self.client.cursor.0, self.client.own_skin.title_turn));
         } else if self.title_player_at(self.client.cursor) {
             self.client.audio.0.play_button_click();
-            self.open_options_at(true, Page::Skin);
+            self.open_options_at(lp, true, Page::Skin);
         }
     }
 
@@ -557,7 +557,7 @@ impl crate::game::ClientGame<'_> {
     /// The title screen's player beside the menu, as Bedrock's: turned toward it and turning
     /// under a drag, the arms swaying as a still player's do, the name worlds open with over
     /// the head, and the button that changes skin and name under the feet.
-    pub(in crate::game) fn draw_title_player(&mut self, batch: &mut HudBatch) {
+    pub(in crate::game) fn draw_title_player(&mut self, lp: &mut crate::game::ClientTurn, batch: &mut HudBatch) {
         self.client.own_skin.title_visible = false;
         if !self.title_main() {
             return;
@@ -617,7 +617,7 @@ impl crate::game::ClientGame<'_> {
         );
         let turn = TITLE_TURN + self.client.own_skin.title_turn;
         let (rect, size) = (layout.model, layout.size);
-        self.mob_preview(&mob, &data, batch, rect, size, 0.0625, centre, turn, false);
+        self.mob_preview(lp, &mob, &data, batch, rect, size, 0.0625, centre, turn, false);
         let atlas = &self.client.gui.atlas;
         let name_x = (mid - HudBatch::text_width(atlas, &player.name) / 2.0).floor();
         batch.text(atlas, &player.name, name_x, y0 - 8.0, u32::MAX, true);

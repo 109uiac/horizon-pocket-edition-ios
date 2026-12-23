@@ -76,7 +76,7 @@ impl ClientGame<'_> {
         }
 
         // Starling: the phone's controller feels a blast near the player (game/starling/pad.rs).
-        if let Some(at) = self.common.player.as_ref().map(|p| p.position) {
+        if let Some(at) = lp.common.pl.player.as_ref().map(|p| p.position) {
             let d = [at.x - p.center[0], at.y - p.center[1], at.z - p.center[2]];
             let distance = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
             self.pad_feedback(sunrise_client::input_source::Feedback::Explosion {

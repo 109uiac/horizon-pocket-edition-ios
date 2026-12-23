@@ -2054,7 +2054,7 @@ impl<'a> crate::game::ServerGame<'a> {
                     position: Vec3::new(x, y, z),
                     bounds: g.bounds(),
                     alive: !g.body.death.dead,
-                    creative: g.creative(),
+                    creative: g.creative(lp),
                     spectator: g.spectator(),
                 })
             }))

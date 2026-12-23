@@ -90,13 +90,27 @@ impl crate::game::ClientGame<'_> {
     }
     /// Menus use the framebuffer's GUI scale and lay out within its safe area.
     pub(in crate::game) fn interface_batch(&self, size: [u32; 2]) -> HudBatch {
-        let mut batch = HudBatch::new(size, self.client.settings.gui_scale_inputs());
-        let [left, top, right, bottom] = self.interface_insets(&batch);
-        batch.width -= left + right;
-        batch.height -= top + bottom;
-        batch
+        HudBatch::for_frame(&self.gui_frame_for(size))
     }
 
+    /// `frame` without what the menus keep clear of on a phone (`gui_frame_for`).
+    pub(in crate::game) fn interface_frame(
+        &self,
+        frame: sunrise_client::window::GuiFrame,
+    ) -> sunrise_client::window::GuiFrame {
+        #[cfg(target_os = "android")]
+        let frame = {
+            let mut frame = frame;
+            let [left, top, right, bottom] = self.interface_insets(&HudBatch::for_frame(&frame));
+            let [width, height] = frame.gui.size;
+            frame.gui.size = [
+                width.saturating_sub((left + right) as u32),
+                height.saturating_sub((top + bottom) as u32),
+            ];
+            frame
+        };
+        frame
+    }
     pub(in crate::game) fn interface_area(&self, batch: &mut HudBatch) -> HudArea {
         let insets = self.interface_insets(batch);
         HudArea::begin(batch, insets)
@@ -168,7 +182,7 @@ impl crate::game::ClientGame<'_> {
     pub(in crate::game) fn sync_interface_cursor(&mut self, size: [u32; 2]) {
         #[cfg(target_os = "android")]
         {
-            let full = HudBatch::new(size, self.client.settings.gui_scale_inputs());
+            let full = HudBatch::for_frame(&self.full_gui_frame_for(size));
             let [x, y, _, _] = self.interface_insets(&full);
             let [old_x, old_y] =
                 std::mem::replace(&mut self.client.chat_ui.interface_origin, [x, y]);

@@ -99,7 +99,11 @@ impl crate::game::ClientGame<'_> {
     /// a physical keyboard's keys, and the mouse's events since the last iteration, as window
     /// events (its captured motion turns the view as a computer's raw motion does).
     #[cfg(target_os = "android")]
-    pub(super) fn android_input_frame(&mut self, lp: &mut crate::game::ClientTurn, event_loop: &dyn EventLoopCtl) {
+    pub(super) fn android_input_frame(
+        &mut self,
+        lp: &mut crate::game::ClientTurn,
+        event_loop: &dyn EventLoopCtl,
+    ) {
         if crate::android::pointer_capture_lost() && self.client.captured {
             self.capture(lp, false);
         }

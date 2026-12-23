@@ -1622,7 +1622,7 @@ impl crate::game::ServerGame<'_> {
             Some(Target::Player) => lp.common.pl.creative,
             Some(Target::Guest(conn)) => self
                 .command_guest_read(lp, conn)
-                .is_some_and(|g| g.creative(lp)),
+                .is_some_and(|g| g.creative()),
             _ => false,
         };
         let causing_id = causing
@@ -1944,7 +1944,7 @@ impl crate::game::ServerGame<'_> {
         };
         let centre = [at[0], at[1] + height * (2.0 / 3.0), at[2]];
         let spread = [width / 4.0, height / 4.0, width / 4.0];
-        self.server_level_particles(lp, 
+        self.server_level_particles(
             &sunrise_sim::lan::server_effects::ServerParticle::block(
                 sunrise_level::particle_options::ParticleType::Block,
                 state,

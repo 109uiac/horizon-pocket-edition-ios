@@ -457,7 +457,7 @@ impl ServerGame<'_> {
             self.server_play_sound("minecraft:entity.shulker_bullet.hurt", at, 1.0, 1.0);
         }
         if let Some(ty) = sunrise_level::particle_options::ParticleType::from_name("crit") {
-            self.server_level_particles(lp, 
+            self.server_level_particles(
                 &sunrise_sim::lan::server_effects::ServerParticle::simple(ty),
                 at,
                 [0.2, 0.2, 0.2],

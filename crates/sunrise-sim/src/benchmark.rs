@@ -201,9 +201,14 @@ pub fn start(requests: Sender<Request>, setup: Setup, keep_benchmark: fn(&Path, 
 }
 
 /// The game's own command queue, as `sunrise-ctl` reaches it; Starling's Calibrate... drives it
-
 /// too (`game/starling/perf_lab.rs`).
 pub struct Control(pub Sender<Request>, bool);
+impl Control {
+    /// The queue `requests` reaches, without a profile being recorded.
+    pub fn over(requests: Sender<Request>) -> Self {
+        Self(requests, false)
+    }
+}
 trait ControlCall {
     fn call(&mut self, line: &str) -> Result<Value, String>;
 }
@@ -256,7 +261,7 @@ impl Control {
             let _ = self.call(&format!("profile client mark benchmark.{phase}.{edge}"));
         }
     }
-    fn status(&self) -> Value {
+    pub fn status(&self) -> Value {
         self.call("status").unwrap_or(Value::Null)
     }
 }

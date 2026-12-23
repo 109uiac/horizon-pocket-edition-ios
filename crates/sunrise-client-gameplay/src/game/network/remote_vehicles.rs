@@ -770,6 +770,7 @@ impl crate::game::ClientGame<'_> {
     }
 
     /// Ticks the vehicle the local player rides before the player tick: false when it rides nothing.
+    #[sunrise_mod_api_macros::replaceable]
     pub fn remote_ride(&mut self, lp: &mut crate::game::ClientTurn, keys: Keys) -> bool {
         let Some(vehicle) = self.local_vehicle_key() else {
             return false;

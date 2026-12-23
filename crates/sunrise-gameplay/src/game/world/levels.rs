@@ -5101,7 +5101,7 @@ impl crate::game::ServerGame<'_> {
         loop {
             let (streaming, world) = scope.parts().map_err(|_| ChunkLoadError::Unloaded)?;
             let alive = streaming.pump_column(world);
-            scope.game.announce_synchronous_loads(lp, scope.lp, key, raw);
+            scope.game.announce_synchronous_loads(scope.lp, key, raw);
             let (streaming, world) = scope.parts().map_err(|_| ChunkLoadError::Unloaded)?;
             let failed = streaming.full_column_failed(chunk);
             if !alive || failed || full_column_ready(world, chunk) {

@@ -1367,7 +1367,7 @@ impl crate::game::ClientGame<'_> {
         if let Some(r) = self.client.remote.as_mut() {
             r.synced = stacks;
         }
-        self.remote_creative_grid_synced();
+        self.remote_creative_grid_synced(lp);
     }
     /// The slots a server packet changed since `before` are as the server has them; the
     /// others keep what was last sent, so a creative click made since still goes out.

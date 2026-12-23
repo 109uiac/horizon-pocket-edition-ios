@@ -179,8 +179,10 @@ impl crate::game::ClientGame<'_> {
             || self.clicked_outside_in(lp, frame.size())
         {
             return self.inventory_press(lp, right);
-        } else if self.carried.is_some() && self.creative_catalog_at(&batch, (cx, cy)) {
-            self.creative_empty_cell_click(right);
+        } else if lp.common.pl.carried.is_some()
+            && self.creative_catalog_at(&HudBatch::for_frame(&frame), (cx, cy))
+        {
+            self.creative_empty_cell_click(lp, right);
             return true;
         }
         false
@@ -329,7 +331,7 @@ impl crate::game::ClientGame<'_> {
         }
         if CREATIVE_SHIFT.get() == 0.0 {
             self.render_transparent_background(lp, "creative", batch);
-            let drawn = self.draw_creative_window(batch, false);
+            let drawn = self.draw_creative_window(lp, batch, false);
             if drawn {
                 self.draw_creative_tooltips(lp, batch);
             }
@@ -339,9 +341,9 @@ impl crate::game::ClientGame<'_> {
         self.render_transparent_background(lp, "creative", batch);
         let on_panel = self.client.bedrock_items.is_some();
         self.bedrock_show(lp, !on_panel, batch.width);
-        let other = self.draw_creative_window(batch, !on_panel);
+        let other = self.draw_creative_window(lp, batch, !on_panel);
         self.bedrock_show(lp, on_panel, batch.width);
-        let drawn = self.draw_creative_window(batch, on_panel);
+        let drawn = self.draw_creative_window(lp, batch, on_panel);
         if drawn {
             self.draw_creative_tooltips(lp, batch);
         }
@@ -349,7 +351,12 @@ impl crate::game::ClientGame<'_> {
     }
     /// One creative window: the item tab's or, with `panel`, Bedrock Inventory's inventory, which
     /// has no tabs of its own.
-    fn draw_creative_window(&mut self, batch: &mut HudBatch, panel: bool) -> bool {
+    fn draw_creative_window(
+        &mut self,
+        lp: &mut crate::game::ClientTurn,
+        batch: &mut HudBatch,
+        panel: bool,
+    ) -> bool {
         let (ox, oy) = Self::creative_origin(batch);
         let selected = self.client.creative_screen.0.selected_index();
         // Only what is drawn of the tabs: their stacks stay where they are.

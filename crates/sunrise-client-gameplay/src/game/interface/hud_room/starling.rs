@@ -116,7 +116,11 @@ impl crate::game::ClientGame<'_> {
         HudArea::begin(batch, insets)
     }
 
-    pub(in crate::game) fn draw_interface_overlays(&mut self, lp: &mut crate::game::ClientTurn, batch: &mut HudBatch) {
+    pub(in crate::game) fn draw_interface_overlays(
+        &mut self,
+        lp: &mut crate::game::ClientTurn,
+        batch: &mut HudBatch,
+    ) {
         let area = self.interface_area(batch);
         self.draw_slot_touch(lp, batch);
         // The confirmation screen takes the dialog's place.
@@ -128,7 +132,7 @@ impl crate::game::ClientGame<'_> {
         self.draw_link_prompt(lp, batch);
         area.finish(batch);
 
-        self.draw_touch(batch);
+        self.draw_touch(lp, batch);
 
         let area = self.interface_area(batch);
         self.draw_chat_bar(batch);
@@ -195,9 +199,13 @@ impl crate::game::ClientGame<'_> {
 
     /// Starling's Stats overlay, within the HUD's safe area. The frames' counter and graph are
     /// Sunrise's own layer now (sunrise-perf-overlay).
-    pub(in crate::game) fn draw_performance_overlays(&mut self, batch: &mut HudBatch) {
+    pub(in crate::game) fn draw_performance_overlays(
+        &mut self,
+        lp: &crate::game::ClientTurn,
+        batch: &mut HudBatch,
+    ) {
         let area = HudArea::begin(batch, self.hud_safe_insets(batch));
-        self.draw_stats_overlay(batch);
+        self.draw_stats_overlay(lp, batch);
         area.finish(batch);
     }
 

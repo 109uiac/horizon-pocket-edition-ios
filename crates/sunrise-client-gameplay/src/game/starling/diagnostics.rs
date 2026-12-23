@@ -12,7 +12,7 @@ static NOTICE: Mutex<Option<&'static str>> = Mutex::new(None);
 
 impl crate::game::ClientGame<'_> {
     pub(super) fn diagnostic_context(&mut self, lp: &crate::game::ClientTurn) -> Value {
-        let mut context = self.stats_view().json();
+        let mut context = self.stats_view(lp).json();
         context["focused"] = json!(self.client.focused);
         context["paused"] = json!(self.pause);
         context["resolution"] = self
@@ -28,10 +28,10 @@ impl crate::game::ClientGame<'_> {
             context["graphics_limits"] = json!(format!("{:?}", r.device.limits()));
         }
         context["runtime"] = json!({"simulation_distance":self.client.settings.simulation_distance,
-            "fps_limit":self.framerate_limit(lp), "in_world":self.player.is_some(),
+            "fps_limit":self.framerate_limit(lp), "in_world":lp.common.pl.player.is_some(),
             "playing_screen":self.client.screen == sunrise_gameplay_common::game::Screen::Playing,"idle_seconds":self.client.last_input.elapsed().as_secs(),
-            "underwater":self.client.ambience.was_underwater(),"mobs":lp.common.lv.bodies.mobs().count(),"particles":self.client.particles.0.len(),
-            "dirty_light":self.world.dirty_light.len(),"remote_backlog":self.remote_backlog(),
+            "underwater":self.client.ambience.was_underwater(),"mobs":lp.common.lv.bodies.mobs.len(),"particles":self.client.particles.0.len(),
+            "dirty_light":lp.common.lv.world.dirty_light.len(),"remote_backlog":self.remote_backlog(),
             "streaming":self.client.streaming.stages().into_iter().collect::<std::collections::BTreeMap<_,_>>()});
         if let Some(r) = &self.client.renderer.0 {
             let [arena, vertices] = r.section_vertex_bytes();

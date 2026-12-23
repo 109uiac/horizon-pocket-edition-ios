@@ -540,7 +540,7 @@ impl crate::game::ClientGame<'_> {
         // Starling: tap to interact picks along the finger, not through the crosshair (Preview 7
         // hit and placed at the screen's center: issue 1216).
         let finger = if self.spectated_camera_snapshot(lp).is_none() {
-            self.touch_aim_dir()
+            self.touch_aim_dir(lp)
         } else {
             None
         };

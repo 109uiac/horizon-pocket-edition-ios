@@ -1328,7 +1328,7 @@ impl crate::game::ClientGame<'_> {
             boss_battle: self.client.boss_overlay.boss_battle(),
             view: self.pack_view_entity(lp, eye, partial),
             still_ticks: self.common.clock.still().then(|| self.visual_ticks(lp)),
-            mod_params: self.native_shader_params_now(partial),
+            mod_params: self.native_shader_params_now(lp, partial),
             frame_timing: None,
         }
     }

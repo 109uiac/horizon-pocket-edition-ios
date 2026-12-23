@@ -337,7 +337,7 @@ impl crate::game::ServerGame<'_> {
                             &options,
                             &game.server.settings,
                             biomes.expect("opening stages the biome registry"),
-                            |dim| game.check_world_adoption(lp, turn, dim),
+                            |dim| game.check_world_adoption(turn, dim),
                         )
                         .map_err(|error| ReloadStageError::DataSource(error.to_string()))?,
                 );

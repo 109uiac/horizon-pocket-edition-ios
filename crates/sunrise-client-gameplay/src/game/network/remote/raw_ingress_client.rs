@@ -477,7 +477,7 @@ impl crate::game::ClientGame<'_> {
                     remote.cauldron_entries = None;
                     remote.pending_cauldrons.get_mut().clear();
                 }
-                self.clear_lod(lp);
+                self.clear_lod();
                 if let Some(remote) = &self.client.remote {
                     remote.session.reset_far_terrain();
                 }

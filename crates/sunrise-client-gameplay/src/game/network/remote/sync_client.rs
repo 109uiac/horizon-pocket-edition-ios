@@ -737,7 +737,8 @@ impl crate::game::ClientGame<'_> {
             r.starling.told_rotation.set(Some((yaw, pitch)));
         }
         if let Some(from) = moved_from {
-            self.remote_setback(lp, 
+            self.remote_setback(
+                lp,
                 [from.x, from.y, from.z],
                 [position.x, position.y, position.z],
                 p.teleport,

@@ -13,7 +13,8 @@ impl crate::game::ClientGame<'_> {
     /// (`mapped_key_event`), so the click of the key's mapping (drop, swap hands, inventory, the
     /// hotbar...) is queued here, as `key_pressed` did for them before the sync with Sunrise.
     pub(in crate::game) fn mobile_mapped_key(
-        &mut self, lp: &mut crate::game::ClientTurn,
+        &mut self,
+        lp: &mut crate::game::ClientTurn,
         key: KeyCode,
         down: bool,
         raw: KeyCode,

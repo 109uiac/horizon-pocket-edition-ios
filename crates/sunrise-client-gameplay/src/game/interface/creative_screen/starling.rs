@@ -25,7 +25,11 @@ impl crate::game::ClientGame<'_> {
     /// A carried stack put down on an item tab's grid off its cells: the click of an empty cell
     /// (`CreativeModeInventoryScreen.slotClicked`), which deletes it, or one of it with the right
     /// button. Its release clicks nothing more.
-    pub(super) fn creative_empty_cell_click(&mut self, right: bool) {
+    pub(super) fn creative_empty_cell_click(
+        &mut self,
+        lp: &mut crate::game::ClientTurn,
+        right: bool,
+    ) {
         // Through `common` (as menu_clicks_client.rs): the catalog's borrow and the carried
         // stack's are of different fields, not of the whole game.
         let catalog = self
@@ -48,11 +52,15 @@ impl crate::game::ClientGame<'_> {
     /// A finger lets go over Bedrock Inventory's item window with a stack it brought from the
     /// inventory window (the one its press held): the stack goes back to the tab, as on Bedrock,
     /// clicked on the cell under it or, between the cells, on an empty one. True when it did.
-    pub(in crate::game) fn creative_catalog_release(&mut self, lp: &mut crate::game::ClientTurn, right: bool) -> bool {
+    pub(in crate::game) fn creative_catalog_release(
+        &mut self,
+        lp: &mut crate::game::ClientTurn,
+        right: bool,
+    ) -> bool {
         if self.client.screen != Screen::Creative
             || !self.has_touch()
             || self.client.bedrock_items.is_none()
-            || self.carried.is_none()
+            || lp.common.pl.carried.is_none()
         {
             return false;
         }
@@ -75,13 +83,14 @@ impl crate::game::ClientGame<'_> {
         self.bedrock_side(lp, self.client.cursor.0, batch.width);
         match self.slot_at(lp, &batch, self.client.cursor.0, self.client.cursor.1) {
             Some(slot) => {
-                self.click_open_inventory(lp, 
+                self.click_open_inventory(
+                    lp,
                     Some(slot),
                     i32::from(right),
                     sunrise_client::menu::Input::Pickup,
                 );
             }
-            None => self.creative_empty_cell_click(right),
+            None => self.creative_empty_cell_click(lp, right),
         }
         true
     }
@@ -91,7 +100,12 @@ impl crate::game::ClientGame<'_> {
     /// Bedrock Inventory: the window of the two the rest of the game works with, the inventory's
     /// (`panel`) or the item tab's, for a GUI `width` wide. Too narrow for both, or with the Survival
     /// Inventory tab chosen, there is one window, in the middle, as without it.
-    pub(super) fn bedrock_show(&mut self, lp: &mut crate::game::ClientTurn, panel: bool, width: f32) {
+    pub(super) fn bedrock_show(
+        &mut self,
+        lp: &mut crate::game::ClientTurn,
+        panel: bool,
+        width: f32,
+    ) {
         let screen = &mut self.client.creative_screen.0;
         let items = self.client.bedrock_items.unwrap_or(screen.selected_index());
         let inventory = screen.tabs.iter().position(|t| t.inventory);
@@ -125,14 +139,23 @@ impl crate::game::ClientGame<'_> {
 
     /// The window the GUI position `x` is over becomes the one worked with; a stack being shared
     /// out stays in the one it started in.
-    pub(in crate::game) fn bedrock_side(&mut self, lp: &mut crate::game::ClientTurn, x: f32, width: f32) {
+    pub(in crate::game) fn bedrock_side(
+        &mut self,
+        lp: &mut crate::game::ClientTurn,
+        x: f32,
+        width: f32,
+    ) {
         if self.client.inv_drag.is_none() {
             self.bedrock_show(lp, x >= width / 2.0, width);
         }
     }
 
     /// The window that shows `slot` becomes the one worked with.
-    pub(in crate::game) fn bedrock_for_slot(&mut self, lp: &mut crate::game::ClientTurn, slot: usize) {
+    pub(in crate::game) fn bedrock_for_slot(
+        &mut self,
+        lp: &mut crate::game::ClientTurn,
+        slot: usize,
+    ) {
         if CREATIVE_SHIFT.get() == 0.0 {
             return;
         }

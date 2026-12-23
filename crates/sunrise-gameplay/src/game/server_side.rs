@@ -2178,7 +2178,7 @@ impl ServerGame<'_> {
 
 impl<'a> ServerGame<'a> {
     /// A logical server game (dedicated server or integrated server thread).
-    pub fn new(lp: &crate::game::server_side::ServerTurn, 
+    pub fn new(
         res: &'a Arc<Resources>,
         pack: PackResources,
         options: Options,
@@ -2189,7 +2189,7 @@ impl<'a> ServerGame<'a> {
         debug_assert!(options.execution_role.is_logical_server());
         let prep = Self::prepare_construct(res, pack, options, settings, prepared)?;
         let effects = Self::prepare_effects(&prep, profile_resolver);
-        Ok(Self::finish_construct(lp, res, prep, effects))
+        Ok(Self::finish_construct(res, prep, effects))
     }
 
     #[inline(never)]
@@ -2291,7 +2291,7 @@ impl<'a> ServerGame<'a> {
     }
 
     #[inline(never)]
-    fn finish_construct(lp: &crate::game::server_side::ServerTurn, 
+    fn finish_construct(
         res: &'a Arc<Resources>,
         prep: Box<ServerConstructPrep>,
         effects: Box<ServerConstructEffects>,
@@ -2310,7 +2310,7 @@ impl<'a> ServerGame<'a> {
             pl,
         };
         game.server.levels.0.claim_turn(&turn);
-        game.assert_at_rest(lp, &turn);
+        game.assert_at_rest(&turn);
         let _ = game.release_turn(turn);
         let _ = game.server.levels.0.assert_at_rest();
         game

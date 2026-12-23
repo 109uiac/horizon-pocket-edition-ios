@@ -137,7 +137,7 @@ impl crate::game::ServerGame<'_> {
         let guest = self.native_menu_guest(lp, menu)?;
         let open = guest.menu.as_ref().filter(|open| !open.removed)?;
         (guest.sender.menu_extra_rev >= sunrise_protocol::menu_extra::OPENING_REVISION)
-            .then(|| mod_api::__private::game::menu_opening(lp, open.window, guest.menu_generation))
+            .then(|| mod_api::__private::game::menu_opening(open.window, guest.menu_generation))
     }
 
     pub(in crate::game) fn menu_still_valid(

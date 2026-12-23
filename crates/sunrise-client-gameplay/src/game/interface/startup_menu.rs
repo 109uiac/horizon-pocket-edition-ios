@@ -1590,7 +1590,7 @@ impl Loading {
                 if self.menu.options_open && finger {
                     self.menu.options.finger_scroll_at(
                         &self.settings,
-                        (batch.width, batch.height),
+                        frame.size(),
                         self.menu.cursor,
                         amount,
                     );
@@ -1606,7 +1606,7 @@ impl Loading {
                 } else if let Some(title) = &mut self.menu.title {
                     // Starling: a finger's drag scrolls and never cycles a button.
                     if finger {
-                        title.finger_scroll(amount, self.menu.cursor, (batch.width, batch.height));
+                        title.finger_scroll(amount, self.menu.cursor, frame.size());
                     } else {
                         title.scroll_worlds(amount, self.menu.cursor, frame.size());
                     }
@@ -1756,7 +1756,7 @@ impl Loading {
                 self.settings
                     .save(&sunrise_gameplay_common::game::options_path());
             }
-            for found in title.lan_found_narrations((batch.width, batch.height)) {
+            for found in title.lan_found_narrations(frame.size()) {
                 sunrise_narrator::say_system_queued(&found.plain());
             }
             let items = match &self.loaded {

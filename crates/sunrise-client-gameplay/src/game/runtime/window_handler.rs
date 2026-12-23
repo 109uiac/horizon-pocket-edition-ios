@@ -442,7 +442,7 @@ impl crate::game::ClientGame<'_> {
         self.touch_frame(lp, event_loop);
 
         // Starling: the touch controls' and a phone controller's pad (game/starling/pad.rs).
-        self.pad_frame(event_loop);
+        self.pad_frame(lp, event_loop);
         self.poll_imports(lp);
         if let Some(folder) = &self.client.content_record
             && world_content::record(folder, &world_content::running())

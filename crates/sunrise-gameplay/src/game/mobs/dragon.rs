@@ -1211,7 +1211,7 @@ impl crate::game::ServerGame<'_> {
                     position: Vec3::new(x, y, z),
                     bounds: g.bounds(),
                     alive: !g.body.death.dead,
-                    creative: g.creative(lp),
+                    creative: g.creative(),
                     spectator: g.spectator(),
                 });
             }
@@ -1787,7 +1787,7 @@ impl crate::game::ServerGame<'_> {
                     }
                     Some(conn) => self
                         .command_guest_read(lp, conn)
-                        .is_some_and(|g| g.creative(lp)),
+                        .is_some_and(|g| g.creative()),
                     None => lp.common.pl.creative,
                 },
                 _ => false,

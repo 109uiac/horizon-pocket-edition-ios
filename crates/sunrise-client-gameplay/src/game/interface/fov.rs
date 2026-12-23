@@ -264,7 +264,11 @@ impl ClientGame<'_> {
     /// spyglass (`AbstractClientPlayer.getFieldOfViewModifier`'s tenth while
     /// `isScoping`) and any mod that narrows the field of view through
     /// `native_compute_fov_modifier` or `native_compute_fov`.
-    pub(in crate::game::client_side) fn zoom_magnification(&self, lp: &crate::game::ClientTurn, camera: [f64; 3]) -> f32 {
+    pub(in crate::game::client_side) fn zoom_magnification(
+        &self,
+        lp: &crate::game::ClientTurn,
+        camera: [f64; 3],
+    ) -> f32 {
         let now = self.fov_degrees(lp, 1.0, camera);
         let base = self.client.settings.fov.clamp(1.0, 179.0);
         if now.is_finite() && now > 0.5 {
@@ -276,7 +280,8 @@ impl ClientGame<'_> {
     /// What far terrain should plan for a zoomed view, or `None` when the
     /// `lodZoomDetail` extra is off or nothing is zooming (`lod::ZoomAim`).
     pub(in crate::game::client_side) fn lod_aim(
-        &self, lp: &crate::game::ClientTurn,
+        &self,
+        lp: &crate::game::ClientTurn,
         camera: [f64; 3],
     ) -> Option<sunrise_client::lod::ZoomAim> {
         if !self.client.settings.extras.lod_zoom_detail {

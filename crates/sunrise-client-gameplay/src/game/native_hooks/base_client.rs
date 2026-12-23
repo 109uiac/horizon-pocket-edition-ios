@@ -859,14 +859,19 @@ colors);
     /// pack reads; a mod that bundles its pack as `native-<mod id>` is the
     /// one that pack is for. Asked once a frame while a pack is on; a value
     /// that isn't finite reads as 0 (`native_shader_params_now`).
-    pub(crate) fn native_shader_params(&self, partial: f32, params: &mut [[f32; 4]; 8]) {
-        self.fire_shader_params(partial, params);
+    pub(crate) fn native_shader_params(
+        &self,
+        lp: &crate::game::ClientTurn,
+        partial: f32,
+        params: &mut [[f32; 4]; 8],
+    ) {
+        self.fire_shader_params(lp, partial, params);
     }
     /// Starling: what native mods hand shader packs in this frame (`native_shader_params`), with
     /// values that aren't finite as 0.
-    pub(crate) fn native_shader_params_now(&self, partial: f32) -> [[f32; 4]; 8] {
+    pub(crate) fn native_shader_params_now(&self, lp: &crate::game::ClientTurn, partial: f32) -> [[f32; 4]; 8] {
         let mut params = [[0.0; 4]; 8];
-        self.native_shader_params(partial, &mut params);
+        self.native_shader_params(lp, partial, &mut params);
         sunrise_gameplay_common::game::native_hooks::finite_params(params)
     }
     /// The player did `event` on mod `mod_id`'s panel (`panel_items`):

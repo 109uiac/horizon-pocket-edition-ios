@@ -20,7 +20,7 @@ impl crate::game::ServerGame<'_> {
                 (
                     g.entity_id,
                     g.position(),
-                    g.creative(lp),
+                    g.creative(),
                     g.spectator() || g.body.death.dead || g.body.body.health() <= 0.0,
                     g.dimensions(),
                     g.uuid,

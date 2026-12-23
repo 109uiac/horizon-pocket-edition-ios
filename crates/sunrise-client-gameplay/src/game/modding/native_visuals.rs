@@ -58,7 +58,7 @@ impl ClientGame<'_> {
 
         // as far as their dynamic light reaches.
         if let Some(renderer) = (self.client.renderer.0.as_ref()).filter(|r| r.has_light_colors()) {
-            for (source, item) in self.dynamic_light_sources(alpha) {
+            for (source, item) in self.dynamic_light_sources(lp, alpha) {
                 let Some(color) = item.and_then(|i| renderer.light_color(i)) else {
                     continue;
                 };

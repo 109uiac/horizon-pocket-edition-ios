@@ -262,7 +262,7 @@ impl crate::game::ServerGame<'_> {
                     position,
                     count,
                     speed,
-                }) => self.server_landing_dust(lp, state, position, count, speed, lp),
+                }) => self.server_landing_dust(state, position, count, speed, lp),
                 MotionEvent::Fall(sunrise_sim::landing::FallEvent::Sound {
                     sound,
                     position: Some(pos),

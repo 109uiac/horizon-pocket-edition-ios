@@ -1080,7 +1080,11 @@ impl crate::game::ClientGame<'_> {
 
     /// While the screen is open it takes every touch. A finger that moves scrolls the list; one
     /// that lifts where it came down acts on the button there.
-    pub(super) fn catalog_touch(&mut self, lp: &mut crate::game::ClientTurn, touch: &Touch) -> bool {
+    pub(super) fn catalog_touch(
+        &mut self,
+        lp: &mut crate::game::ClientTurn,
+        touch: &Touch,
+    ) -> bool {
         if !self.client.catalog.shown {
             return false;
         }

@@ -358,7 +358,7 @@ impl crate::game::ClientGame<'_> {
 
         // Starling: tap to interact aims along the finger.
         let dir = self
-            .touch_aim_dir()
+            .touch_aim_dir(lp)
             .unwrap_or_else(|| view_vector(lp.common.pl.yaw, lp.common.pl.pitch));
         Some((eye, dir))
     }
@@ -367,7 +367,7 @@ impl crate::game::ClientGame<'_> {
 
     /// is told: the view's, or the finger's with tap to interact.
     pub(in crate::game) fn interaction_rotation(&self, lp: &crate::game::ClientTurn) -> (f32, f32) {
-        self.touch_aim_rotation()
+        self.touch_aim_rotation(lp)
             .unwrap_or((lp.common.pl.yaw, lp.common.pl.pitch))
     }
 

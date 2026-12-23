@@ -45,7 +45,7 @@ impl AutoProfile {
 /// The pack's option values: the chosen `profile` (`LOW`), then what the player chose on the
 /// Shader Options page, which Auto's limits leave alone, then `SUNRISE_SHADER_OPTIONS` lists
 /// values over it (`shadowDistance=64.0 SHADOW_QUALITY=0 !BLOOM`).
-pub(super) fn picked_values(
+pub(in crate::game) fn picked_values(
     properties: &Properties,
     options: &BTreeMap<String, sunrise_shaders::PackOption>,
     name: &str,
@@ -174,7 +174,7 @@ impl crate::game::ClientGame<'_> {
         match &self.client.shader_choice {
             Some((name, profile))
                 if profile == AUTO_PROFILE
-                    && !light_shader_pack(name)
+                    && !sunrise_client::graphics::light_shader_pack(name)
                     && !sunrise_shader_api::package::is_pack(
                         &Self::shader_packs_dir().join(name),
                     ) =>

@@ -1370,7 +1370,7 @@ impl crate::game::ClientGame<'_> {
         // Entity shadows (EntityRenderer.extractShadow), unless the Entity Shadows option is off; a
         // shader pack's sun shadows replace them, or a native pack's.
         self.mark_translucent_entity(out.len(), "minecraft:entity_shadow");
-        let overworld_skybox = self.overworld_skybox();
+        let overworld_skybox = self.overworld_skybox(lp);
         let pack_shadows =
             self.client.renderer.0.as_ref().is_some_and(|r| {
                 r.pack_entity_shadows() || (overworld_skybox && r.native_shadow())
@@ -3233,7 +3233,7 @@ impl crate::game::ClientGame<'_> {
             let indicator = if show_hud {
                 sunrise_client::android_controls::attack_indicator(
                     self.client.settings.attack_indicator,
-                    !self.touch_hides_crosshair(),
+                    !self.touch_hides_crosshair(lp),
                 )
             } else {
                 0
@@ -3257,7 +3257,7 @@ impl crate::game::ClientGame<'_> {
                         && (!spectator || g.spectator_crosshair(lp))
                         && !g.debug_crosshair()
                         && !g.overlay_holds_view()
-                        && !g.touch_hides_crosshair()
+                        && !g.touch_hides_crosshair(lp)
                         && (g.client.screen != Screen::Creative || CREATIVE_SHIFT.get() == 0.0)
                     {
                         let full = crosshair_attack.is_some_and(|(strength, delay)| {
@@ -3289,7 +3289,7 @@ impl crate::game::ClientGame<'_> {
             let (full_wi, full_hi) = (wi, hi);
             let (w, h) = (batch.width, batch.height);
             let (wi, hi) = (w as i32, h as i32);
-            self.client.chat_ui.room = self.hud_room(lp, w, h, show_hud);
+            self.client.chat_ui.room = self.hud_room(w, h, show_hud);
             self.gui_layer(
                 lp,
                 VanillaGuiLayer::Hotbar,
@@ -3835,7 +3835,7 @@ impl crate::game::ClientGame<'_> {
             &self.client.gui.atlas,
             self.client.title.0.is_some() || self.client.screen != Screen::Playing,
         );
-        self.draw_performance_overlays(&mut batch);
+        self.draw_performance_overlays(lp, &mut batch);
         self.draw_menu_focus(&mut batch);
         self.lift_over_keyboard(&mut batch);
         self.preview_display_safe_zone(&mut batch);
@@ -5914,7 +5914,7 @@ impl crate::game::ClientGame<'_> {
             {
                 None
             } else {
-                self.water_plane(camera)
+                self.water_plane(lp, camera)
             },
             title,
             sky_pass: !title

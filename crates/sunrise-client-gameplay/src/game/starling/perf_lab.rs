@@ -515,11 +515,11 @@ impl PerfLab {
 impl crate::game::ClientGame<'_> {
     /// Whether this frame counts: in a world, nothing open over it, focused, not paused, and
     /// the player not away.
-    fn perf_lab_counts(&self) -> bool {
-        self.player.is_some()
+    fn perf_lab_counts(&self, lp: &crate::game::ClientTurn) -> bool {
+        lp.common.pl.player.is_some()
             && self.client.title.0.is_none()
             && self.client.screen == Screen::Playing
-            && self.container.is_none()
+            && lp.common.pl.container.is_none()
             && self.client.focused
             && !self.pause
             && self.client.last_input.elapsed() < IDLE
@@ -611,7 +611,11 @@ impl crate::game::ClientGame<'_> {
     }
 
     /// Each frame, after it was drawn (`sample`: its time, CPU and GPU ms) or not.
-    pub(super) fn perf_lab_frame(&mut self, lp: &mut crate::game::ClientTurn, sample: Option<(f32, f32, Option<f32>)>) {
+    pub(super) fn perf_lab_frame(
+        &mut self,
+        lp: &mut crate::game::ClientTurn,
+        sample: Option<(f32, f32, Option<f32>)>,
+    ) {
         if !self.client.perf_lab.loaded {
             self.client.perf_lab.load();
         }
@@ -620,7 +624,7 @@ impl crate::game::ClientGame<'_> {
             self.client.perf_lab.apply(r);
         }
         let now = Instant::now();
-        if !self.perf_lab_counts() {
+        if !self.perf_lab_counts(lp) {
             self.client.perf_lab.counting_since = None;
         } else {
             let since = *self.client.perf_lab.counting_since.get_or_insert(now);
@@ -727,7 +731,13 @@ impl crate::game::ClientGame<'_> {
 
     /// One counted frame of the guided test: it adds to the way of drawing in play, and tells
     /// the player where the test is, once a second, above the hotbar.
-    fn perf_lab_guided_frame(&mut self, lp: &mut crate::game::ClientTurn, frame: f32, cpu: f32, gpu: Option<f32>) {
+    fn perf_lab_guided_frame(
+        &mut self,
+        lp: &mut crate::game::ClientTurn,
+        frame: f32,
+        cpu: f32,
+        gpu: Option<f32>,
+    ) {
         let Some(g) = self.client.perf_lab.guided.as_mut() else {
             return;
         };
@@ -1485,7 +1495,7 @@ impl crate::game::ClientGame<'_> {
         let candidates = calibration_candidates(device, before);
         log::info!("Starling: calibration started: {candidates:?}");
         let shared = Shared::default();
-        let control = Control(
+        let control = Control::over(
             self.control
                 .get_or_insert_with(sunrise_client::control::Server::local)
                 .sender(),
@@ -1538,7 +1548,7 @@ impl crate::game::ClientGame<'_> {
         // The camera is held and the fingers ignored: Inactivity FPS Limit's AFK would cap the
         // frames it times, as a held key keeps it off (touch.rs).
         self.client.last_input = now;
-        let in_world = self.player.is_some() && self.client.title.0.is_none();
+        let in_world = lp.common.pl.player.is_some() && self.client.title.0.is_none();
         let away = self.pause || self.client.screen != Screen::Playing || !self.client.focused;
         let (progress, finished) = {
             let mut s = lock(&shared);
@@ -1633,7 +1643,11 @@ impl crate::game::ClientGame<'_> {
 
     /// The run is over and the test world gone: what it found is put in use and saved (or the
     /// player's choices come back), and its page opens again over the title screen.
-    fn perf_calibrate_done(&mut self, lp: &mut crate::game::ClientTurn, result: Result<Calibrated, String>) {
+    fn perf_calibrate_done(
+        &mut self,
+        lp: &mut crate::game::ClientTurn,
+        result: Result<Calibrated, String>,
+    ) {
         let Some(run) = self.client.perf_lab.calibration.take() else {
             return;
         };
@@ -1912,7 +1926,7 @@ mod calibration_tests {
             }
             fps
         });
-        let control = Control(tx);
+        let control = Control::over(tx);
         let found = calibration_rounds(&control, &shared, &c, quick()).unwrap();
         drop(control);
         let timed = game.join().unwrap();
@@ -1941,7 +1955,7 @@ mod calibration_tests {
         lock(&shared).stop = true;
         let (tx, rx) = mpsc::channel();
         let game = rounds_game(rx, shared.clone(), |_| 60.0);
-        let control = Control(tx);
+        let control = Control::over(tx);
         assert_eq!(
             calibration_rounds(&control, &shared, &c, quick()),
             Err(STOPPED.to_owned())

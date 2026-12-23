@@ -386,7 +386,7 @@ impl crate::game::ClientGame<'_> {
             self.stick_used();
         }
         let steer = if mode == sunrise_client::gamepad::ServerStick::Free {
-            self.stick_steer(stick.filter(|_| playing))
+            self.stick_steer(lp, stick.filter(|_| playing))
         } else {
             None
         };
@@ -408,7 +408,7 @@ impl crate::game::ClientGame<'_> {
             Some(pushed) if playing && pushed != [0.0, 0.0] => {
                 self.stick_used();
                 let steer = if mode == sunrise_client::gamepad::ServerStick::Free {
-                    self.stick_steer(Some(pushed))
+                    self.stick_steer(lp, Some(pushed))
                 } else {
                     None
                 };

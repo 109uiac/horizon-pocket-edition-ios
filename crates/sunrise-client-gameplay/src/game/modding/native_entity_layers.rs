@@ -759,7 +759,10 @@ impl StockLayerDraw for StockDraw<'_, '_> {
                         self.ctx.camera,
                         partial,
                         (
-                            self.game as &dyn sunrise_client::mobs::render::RenderDataSource,
+                            &crate::game::client_side::ClientAtRef {
+                                g: self.game,
+                                lp: &*self.lp,
+                            },
                             self.ctx.light,
                         ),
                         self.out,

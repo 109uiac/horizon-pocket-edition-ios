@@ -128,7 +128,11 @@ impl crate::game::ClientGame<'_> {
 
     /// Once per loop iteration, after the touch frame: the pad's edges to the mappings, and the
     /// right stick's turn.
-    pub(in crate::game) fn pad_frame(&mut self, event_loop: &dyn EventLoopCtl) {
+    pub(in crate::game) fn pad_frame(
+        &mut self,
+        lp: &mut crate::game::ClientTurn,
+        event_loop: &dyn EventLoopCtl,
+    ) {
         let enabled = self.client.settings.controller.enabled;
         // Sunrise's controllers mod plays the phone's controllers when it is on (its
         // hardware/starling.rs, crates/starling-pad-bridge): this pad keeps the touch controls,
@@ -185,7 +189,10 @@ impl crate::game::ClientGame<'_> {
                 self.client.input_mode == sunrise_client::input_mode::InputMode::Pad;
         }
         // Damage from any source, here or on a server; nothing counts on the title screen.
-        let health = lp.common.pl.player
+        let health = lp
+            .common
+            .pl
+            .player
             .as_ref()
             .filter(|_| self.client.title.0.is_none())
             .map(|p| p.health.health());
@@ -226,7 +233,7 @@ impl crate::game::ClientGame<'_> {
             .last_poll
             .replace(now)
             .map_or(0.0, |last| (now - last).as_secs_f32());
-        self.pad_look(seconds);
+        self.pad_look(lp, seconds);
         #[cfg(target_os = "android")]
         self.mobile_pad_end(state.triggers == [0.; 2] && self.client.pad.late_releases.is_empty());
     }
@@ -268,7 +275,13 @@ impl crate::game::ClientGame<'_> {
         let _ = pulse;
     }
 
-    fn pad_edge(&mut self, lp: &mut crate::game::ClientTurn, event_loop: &dyn EventLoopCtl, button: Button, down: bool) {
+    fn pad_edge(
+        &mut self,
+        lp: &mut crate::game::ClientTurn,
+        event_loop: &dyn EventLoopCtl,
+        button: Button,
+        down: bool,
+    ) {
         let ticking = self.client.title.0.is_none()
             && self.client.screen == Screen::Playing
             && !self.common.pause;
@@ -293,14 +306,21 @@ impl crate::game::ClientGame<'_> {
         self.pad_button_logged(lp, event_loop, button, down);
     }
 
-    fn pad_button_logged(&mut self, lp: &mut crate::game::ClientTurn, event_loop: &dyn EventLoopCtl, button: Button, down: bool) {
+    fn pad_button_logged(
+        &mut self,
+        lp: &mut crate::game::ClientTurn,
+        event_loop: &dyn EventLoopCtl,
+        button: Button,
+        down: bool,
+    ) {
         if let Err(e) = self.pad_button(lp, event_loop, button, down) {
             log::warn!("Starling: controller {}: {e}", button.name());
         }
     }
 
     fn pad_button(
-        &mut self, lp: &mut crate::game::ClientTurn,
+        &mut self,
+        lp: &mut crate::game::ClientTurn,
         event_loop: &dyn EventLoopCtl,
         button: Button,
         down: bool,
@@ -341,7 +361,8 @@ impl crate::game::ClientGame<'_> {
     /// A button in a menu: the keyboard's focus keys (`MenuFocus`). The touch controls are hidden
     /// in menus, so this is a controller's or a keypad's.
     pub(in crate::game) fn pad_menu_button(
-        &mut self, lp: &mut crate::game::ClientTurn,
+        &mut self,
+        lp: &mut crate::game::ClientTurn,
         event_loop: &dyn EventLoopCtl,
         button: Button,
         down: bool,
@@ -373,7 +394,12 @@ impl crate::game::ClientGame<'_> {
     /// A bound action: a vanilla mapping acts as its default key or mouse button, like a rebound
     /// keyboard key. (The touch chat and camera buttons act through it too,
     /// game/starling/mobile_controls.)
-    pub(in crate::game) fn pad_action(&mut self, lp: &mut crate::game::ClientTurn, action: &str, down: bool) -> Result<()> {
+    pub(in crate::game) fn pad_action(
+        &mut self,
+        lp: &mut crate::game::ClientTurn,
+        action: &str,
+        down: bool,
+    ) -> Result<()> {
         let Some(route) = gamepad::route(action) else {
             log::warn!("Starling: controller action {action} has no handler");
             return Ok(());
@@ -417,7 +443,8 @@ impl crate::game::ClientGame<'_> {
                 }
                 self.key_pressed(lp, KeyCode::ShiftLeft, KeyCode::ShiftLeft)
             }
-            Route::Sneak => self.mapped_key(lp, 
+            Route::Sneak => self.mapped_key(
+                lp,
                 KeyCode::ShiftLeft,
                 down,
                 false,
@@ -522,7 +549,7 @@ impl crate::game::ClientGame<'_> {
     }
 
     /// The right stick turns the view, once per frame (`Entity.turn`).
-    fn pad_look(&mut self, seconds: f32) {
+    fn pad_look(&mut self, lp: &mut crate::game::ClientTurn, seconds: f32) {
         let settings = &self.client.settings.controller;
         if !settings.enabled
             || self.pad_in_menu()

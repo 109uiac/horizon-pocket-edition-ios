@@ -325,7 +325,6 @@ pub(in crate::game) fn refused_entry(path: &Path, mode: IrisCompat) -> Option<Re
 }
 
 /// Whether the loader refused the pack at `path` as it is now (`stamp`), with the switch `mode`.
-#[cfg(test)]
 pub(in crate::game) fn refused(path: &Path, stamp: Option<u64>, mode: IrisCompat) -> bool {
     OUTCOMES.with_borrow(|packs| match packs.get(path) {
         Some(StoredOutcome {

@@ -551,7 +551,7 @@ impl crate::game::ServerGame<'_> {
                     feet: Vec3::new(x, y, z),
                     eye: Vec3::new(x, y + g.eye_height(), z),
                     touches: !g.body.death.dead && !g.spectator(),
-                    creative: g.creative(lp),
+                    creative: g.creative(),
                     uuid: Some(sunrise_sim::lan::playerdata::uuid_ints(g.uuid)),
                 });
             }

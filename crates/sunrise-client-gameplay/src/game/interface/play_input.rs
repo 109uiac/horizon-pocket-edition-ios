@@ -486,10 +486,10 @@ impl crate::game::ClientGame<'_> {
         button: MouseButton,
         pressed: bool,
     ) -> Result<()> {
-        if lp.mobile_holds_mouse(button, pressed) {
+        if self.mobile_holds_mouse(button, pressed) {
             return Ok(());
         }
-        if self.common.pl.sleeping.is_some() {
+        if lp.common.pl.sleeping.is_some() {
             return Ok(());
         }
         let names: &[&str] = match button {

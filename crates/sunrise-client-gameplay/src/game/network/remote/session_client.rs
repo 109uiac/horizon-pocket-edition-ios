@@ -771,7 +771,7 @@ impl crate::game::ClientGame<'_> {
         self.client.chat_ui.chat.clear();
         self.set_screen(lp, Screen::Playing);
         self.client.title.0 = None;
-        self.clear_lod(lp);
+        self.clear_lod();
         self.client.pending_uploads.0.clear();
         if let Some(r) = self.client.renderer.0.as_mut() {
             r.clear_sections(lp.common.lv.world.layout());
@@ -902,7 +902,7 @@ impl crate::game::ClientGame<'_> {
         self.client.chat_ui.chat.clear();
         self.set_screen(lp, Screen::Playing);
         self.hide_title(lp);
-        self.clear_lod(lp);
+        self.clear_lod();
         self.client.pending_uploads.0.clear();
         if let Some(r) = self.client.renderer.0.as_mut() {
             r.clear_sections(lp.common.lv.world.layout());

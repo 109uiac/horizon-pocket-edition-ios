@@ -285,7 +285,7 @@ impl crate::game::ServerGame<'_> {
             }
             Some(Target::Guest(conn)) => self
                 .command_guest_read(lp, *conn)
-                .is_some_and(|g| g.creative(lp)),
+                .is_some_and(|g| g.creative()),
             _ => false,
         }
     }

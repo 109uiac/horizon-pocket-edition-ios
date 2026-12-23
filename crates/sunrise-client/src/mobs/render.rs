@@ -3324,7 +3324,7 @@ fn render_selected(
             {
                 let c = layer.color;
                 let rgb = (c & 0xFF) << 16 | (c & 0xFF00) | (c >> 16) & 0xFF;
-                let day = (m.age as f32 + alpha).rem_euclid(24000.0) / 24000.0;
+                let day = (base.tick_count as f32 + alpha).rem_euclid(24000.0) / 24000.0;
                 crate::custom_armor::layer_look(Some(armor), Some(rgb), uv, day)
             }
             _ => (uv, layer.color),

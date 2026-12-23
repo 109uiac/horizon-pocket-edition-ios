@@ -234,7 +234,10 @@ impl crate::game::ClientGame<'_> {
     }
 
     /// The game rules' screen whose box takes the keys: World Options' or Create New World's.
-    fn typing_rules(&mut self, lp: &mut crate::game::ClientTurn) -> Option<&mut sunrise_client::game_rules_screen::RulesScreen> {
+    fn typing_rules(
+        &mut self,
+        lp: &mut crate::game::ClientTurn,
+    ) -> Option<&mut sunrise_client::game_rules_screen::RulesScreen> {
         let rules = match self.text_context(lp)? {
             "world" => self.world_rules()?,
             "title" => self.client.title.0.as_mut()?.creation_rules()?,
@@ -282,7 +285,9 @@ impl crate::game::ClientGame<'_> {
             }
             "sign" => {
                 let edit = self.client.sign_edit.as_ref()?;
-                let Some(BlockEntity::Sign(sign)) = self.world.block_entities.get(&edit.pos) else {
+                let Some(BlockEntity::Sign(sign)) =
+                    lp.common.lv.world.block_entities.get(&edit.pos)
+                else {
                     return None;
                 };
                 let (side, name) = if edit.front {
@@ -317,7 +322,13 @@ impl crate::game::ClientGame<'_> {
                 field(("command", 0), &b.value, selection, b.max_length, DONE)
             }
             // AnvilScreen's name box holds 50.
-            "anvil" => field(("anvil", 0), &self.station.as_ref()?.name, None, 50, DONE),
+            "anvil" => field(
+                ("anvil", 0),
+                &lp.common.pl.station.as_ref()?.name,
+                None,
+                50,
+                DONE,
+            ),
             // A tap on the box puts its cursor under the finger: the editor holds it too.
             "creative" => field(
                 ("creative", 0),
@@ -379,7 +390,13 @@ impl crate::game::ClientGame<'_> {
 
     /// The editor's text and selection on the field shown now, through the field's own typing
     /// (its filters and limits hold).
-    fn mirror_write(&mut self, lp: &mut crate::game::ClientTurn, text: &str, cursor: usize, anchor: usize) {
+    fn mirror_write(
+        &mut self,
+        lp: &mut crate::game::ClientTurn,
+        text: &str,
+        cursor: usize,
+        anchor: usize,
+    ) {
         let Some(field) = self.mirror_field(lp) else {
             return;
         };
@@ -581,7 +598,14 @@ impl crate::game::ClientGame<'_> {
     }
 
     /// An edit from the editor: set on the field when it is the field the edit was made on.
-    fn mirror_edit(&mut self, lp: &mut crate::game::ClientTurn, text: &str, cursor: usize, anchor: usize, generation: i32) {
+    fn mirror_edit(
+        &mut self,
+        lp: &mut crate::game::ClientTurn,
+        text: &str,
+        cursor: usize,
+        anchor: usize,
+        generation: i32,
+    ) {
         let field = self.mirror_field(lp).map(|f| f.id);
         if !self.client.touch.mirror.takes(generation, field) {
             return;
@@ -597,7 +621,11 @@ impl crate::game::ClientGame<'_> {
     /// decided: what the editor did applied in order, then the editor shown, told the field's
     /// own changes or put away; or NativeActivity's keyboard for a field it cannot read.
     #[cfg(target_os = "android")]
-    pub(in crate::game) fn android_keyboard(&mut self, lp: &mut crate::game::ClientTurn, keyboard: bool) {
+    pub(in crate::game) fn android_keyboard(
+        &mut self,
+        lp: &mut crate::game::ClientTurn,
+        keyboard: bool,
+    ) {
         for event in crate::android::take_mirror_events() {
             match event {
                 crate::android::MirrorEvent::Edit {
@@ -622,7 +650,11 @@ impl crate::game::ClientGame<'_> {
                 }
             }
         }
-        let field = if keyboard { self.mirror_field(lp) } else { None };
+        let field = if keyboard {
+            self.mirror_field(lp)
+        } else {
+            None
+        };
         // A field the editor cannot read (not one that just went, with the line sent).
         let unread = keyboard && field.is_none() && self.text_context(lp).is_some();
         let requested = std::mem::take(&mut self.client.touch.keyboard_request);

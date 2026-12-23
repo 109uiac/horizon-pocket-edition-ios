@@ -773,7 +773,7 @@ impl ServerGame<'_> {
                     position: g.position(),
                     eye: [x, y + g.eye_height(), z],
                     height: g.dimensions().height,
-                    creative: g.creative(lp),
+                    creative: g.creative(),
                     spectator: g.spectator(),
                     alive: !g.body.death.dead,
                     omen: omen_of(g.progress.effects),

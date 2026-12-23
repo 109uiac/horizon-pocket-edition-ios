@@ -52,9 +52,18 @@ impl crate::game::ServerGame<'_> {
             let guests = &host.hub.guests;
             far.retain(|c| guests.iter().any(|g| g.conn == c));
         }
-        let dim = Dim::from_id(&guest.dimension);
-        let position = guest.position;
-        let source = self.lod_source_in(lp, dim);
+        let level = guest.dimension.clone();
+        // On its way between levels: it asks again once it is there.
+        let records = crate::game::server_side::players::ServerPlayersRef::new(
+            &self.server.players,
+            &lp.common.pl,
+            &lp.pl,
+        );
+        let Some(read) = host.hub.guest_read(conn, &records) else {
+            return;
+        };
+        let position = read.body.body.position();
+        let source = Dim::try_from_id(&level).and_then(|dim| self.lod_source_in(lp, dim));
         let Some(host) = self.server.lan.as_mut() else {
             return;
         };
@@ -68,7 +77,7 @@ impl crate::game::ServerGame<'_> {
         match far.request(conn, data, position, source.is_some(), now) {
             Verdict::Serve(request) => far.push(Job {
                 conn,
-                level: dim.id().to_owned(),
+                level,
                 source: source.expect("served when open"),
                 request,
             }),

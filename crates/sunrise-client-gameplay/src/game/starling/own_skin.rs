@@ -557,7 +557,11 @@ impl crate::game::ClientGame<'_> {
     /// The title screen's player beside the menu, as Bedrock's: turned toward it and turning
     /// under a drag, the arms swaying as a still player's do, the name worlds open with over
     /// the head, and the button that changes skin and name under the feet.
-    pub(in crate::game) fn draw_title_player(&mut self, lp: &mut crate::game::ClientTurn, batch: &mut HudBatch) {
+    pub(in crate::game) fn draw_title_player(
+        &mut self,
+        lp: &mut crate::game::ClientTurn,
+        batch: &mut HudBatch,
+    ) {
         self.client.own_skin.title_visible = false;
         if !self.title_main() {
             return;
@@ -608,16 +612,29 @@ impl crate::game::ClientGame<'_> {
         };
         let [x0, y0, x1, _] = layout.model;
         let mid = (x0 + x1) / 2.0;
-        // AnimationUtils.bobModelPart reads the age; the head looks a little around, slowly.
+        // AnimationUtils.bobModelPart reads the age (the body's ticks below); the head looks a little around, slowly.
         let seconds = self.client.started.elapsed().as_secs_f32();
-        mob.age = (seconds * 20.0) as u32;
         let centre = (
             mid - 8.0 * (seconds * 0.45).sin(),
             (y0 + layout.model[3]) / 2.0,
         );
         let turn = TITLE_TURN + self.client.own_skin.title_turn;
         let (rect, size) = (layout.model, layout.size);
-        self.mob_preview(lp, &mob, &data, batch, rect, size, 0.0625, centre, turn, false);
+        let synced = sunrise_sim::mobs::MobSyncedWork::for_mob(&mob, None);
+        let mut body = super::perspective::PreviewBody::standing(&mob, synced.read());
+        body.base.tick_count = (seconds * 20.0) as u32;
+        self.mob_preview(
+            lp,
+            &mob,
+            body,
+            Some(&data),
+            batch,
+            rect,
+            size,
+            0.0625,
+            centre,
+            turn,
+        );
         let atlas = &self.client.gui.atlas;
         let name_x = (mid - HudBatch::text_width(atlas, &player.name) / 2.0).floor();
         batch.text(atlas, &player.name, name_x, y0 - 8.0, u32::MAX, true);
@@ -660,7 +677,7 @@ impl crate::game::ClientGame<'_> {
         };
         self.client.own_skin.title_model = None;
         self.client.own_skin.title = Some(TitlePlayer {
-            mob: Mob::new(0, kind, Vec3::ZERO, 0.0),
+            mob: Mob::new(kind, 0.0),
             name: String::new(),
         });
     }

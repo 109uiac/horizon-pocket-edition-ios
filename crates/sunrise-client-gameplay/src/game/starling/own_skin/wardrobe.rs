@@ -1,5 +1,6 @@
 //! Android's in-game character customizer.
 use super::{Page, Worn};
+use crate::game::interface::perspective::PreviewBody;
 use crate::ha_launcher::{
     account::{Provider, session},
     documents,
@@ -42,7 +43,11 @@ pub(super) struct Wardrobe {
 }
 
 impl crate::game::ClientGame<'_> {
-    pub(in crate::game) fn draw_wardrobe_preview(&mut self, lp: &mut crate::game::ClientTurn, batch: &mut HudBatch) {
+    pub(in crate::game) fn draw_wardrobe_preview(
+        &mut self,
+        lp: &mut crate::game::ClientTurn,
+        batch: &mut HudBatch,
+    ) {
         let Some([left, top, right, bottom]) = self
             .client
             .chat_ui
@@ -95,16 +100,19 @@ impl crate::game::ClientGame<'_> {
         let cx = (left + right) * 0.5;
         let cy = (top + bottom) * 0.5;
         let size = ((right - left) * 0.68).min((bottom - top) * 0.43);
-        self.mob_preview(lp, 
+        let synced = sunrise_sim::mobs::MobSyncedWork::for_mob(&mob, None);
+        let body = PreviewBody::standing(&mob, synced.read());
+        self.mob_preview(
+            lp,
             &mob,
-            &data,
+            body,
+            Some(&data),
             batch,
             [left + 2.0, top + 2.0, right - 2.0, bottom - 2.0],
             size,
             0.0625,
             (cx, cy),
             self.client.chat_ui.options.wardrobe_rotation(),
-            false,
         );
     }
 
@@ -202,7 +210,8 @@ impl crate::game::ClientGame<'_> {
     }
 
     pub(in crate::game) fn save_wardrobe(
-        &mut self, lp: &mut crate::game::ClientTurn,
+        &mut self,
+        lp: &mut crate::game::ClientTurn,
         cape: Option<Option<String>>,
         skin: Option<SkinChoice>,
     ) {
@@ -223,7 +232,11 @@ impl crate::game::ClientGame<'_> {
         }
     }
 
-    fn finish_wardrobe_save(&mut self, lp: &mut crate::game::ClientTurn, result: Result<(), String>) {
+    fn finish_wardrobe_save(
+        &mut self,
+        lp: &mut crate::game::ClientTurn,
+        result: Result<(), String>,
+    ) {
         let events = self
             .client
             .chat_ui

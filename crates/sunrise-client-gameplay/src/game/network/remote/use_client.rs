@@ -491,7 +491,10 @@ impl crate::game::ClientGame<'_> {
         // Starling: the touch controls' shield raises whichever hand holds one, and nothing else.
         #[cfg(target_os = "android")]
         if self.client.mobile.touch_shield {
-            let hand = if lp.common.pl.offhand
+            let hand = if lp
+                .common
+                .pl
+                .offhand
                 .as_ref()
                 .is_some_and(|s| self.blocks_attacks(s).is_some())
             {

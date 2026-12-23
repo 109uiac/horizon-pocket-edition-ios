@@ -85,10 +85,10 @@ struct Picked {
 
 impl crate::game::ClientGame<'_> {
     /// The screens whose slots the fingers work as Bedrock's.
-    fn slot_touch_screen(&self) -> bool {
+    fn slot_touch_screen(&self, lp: &crate::game::ClientTurn) -> bool {
         matches!(self.client.screen, Screen::Inventory | Screen::Creative)
             && self.client.title.0.is_none()
-            && self.carried.is_none()
+            && lp.common.pl.carried.is_none()
             && self.has_touch()
     }
 
@@ -97,7 +97,11 @@ impl crate::game::ClientGame<'_> {
     }
 
     /// The slot under a window position, and whether it is outside the window.
-    fn slot_touch_at(&mut self, lp: &mut crate::game::ClientTurn, p: PhysicalPosition<f64>) -> (Option<usize>, bool) {
+    fn slot_touch_at(
+        &mut self,
+        lp: &mut crate::game::ClientTurn,
+        p: PhysicalPosition<f64>,
+    ) -> (Option<usize>, bool) {
         let batch = self.touch_gui_batch();
         let gui = self.interface_point([p.x as f32, p.y as f32], batch.scale);
         if self.client.touch.slots.spread.is_none() {
@@ -121,9 +125,9 @@ impl crate::game::ClientGame<'_> {
         let [x0, y0, x1, y1] = if self.creative_inventory_open() {
             [73.0, 6.0, 105.0, 49.0]
         } else if self.client.screen == Screen::Inventory
-            && self.container.is_none()
-            && self.station.is_none()
-            && self.craft_size != 3
+            && lp.common.pl.container.is_none()
+            && lp.common.pl.station.is_none()
+            && lp.common.pl.craft_size != 3
             && !self.mount_active()
         {
             [26.0, 8.0, 75.0, 78.0]
@@ -144,7 +148,12 @@ impl crate::game::ClientGame<'_> {
     }
 
     /// The slot whose cell holds `gui` (its frame, a little past it), the nearest if two do.
-    fn touch_slot_near(&self, lp: &crate::game::ClientTurn, batch: &HudBatch, gui: (f32, f32)) -> Option<usize> {
+    fn touch_slot_near(
+        &self,
+        lp: &crate::game::ClientTurn,
+        batch: &HudBatch,
+        gui: (f32, f32),
+    ) -> Option<usize> {
         let (ox, oy) = self.inventory_origin(lp, batch);
         self.slots(lp)
             .into_iter()
@@ -175,7 +184,8 @@ impl crate::game::ClientGame<'_> {
     /// A finger on a screen with slots: true when it is the touch inventory's (the pointer then
     /// leaves it alone).
     pub(in crate::game) fn slot_touch_event(
-        &mut self, lp: &mut crate::game::ClientTurn,
+        &mut self,
+        lp: &mut crate::game::ClientTurn,
         event_loop: &dyn EventLoopCtl,
         id: WindowId,
         t: &Touch,
@@ -190,7 +200,7 @@ impl crate::game::ClientGame<'_> {
             }
             return true;
         }
-        if !self.slot_touch_screen() {
+        if !self.slot_touch_screen(lp) {
             self.client.touch.slots = SlotTouch::default();
             return false;
         }
@@ -304,7 +314,8 @@ impl crate::game::ClientGame<'_> {
             TouchPhase::Ended | TouchPhase::Cancelled => {
                 if let Some(spread) = self.client.touch.slots.spread.take_if(|s| s.finger == t.id) {
                     if t.phase == TouchPhase::Ended {
-                        self.touch_spread_end(lp, 
+                        self.touch_spread_end(
+                            lp,
                             event_loop,
                             id,
                             t.device_id,
@@ -333,11 +344,12 @@ impl crate::game::ClientGame<'_> {
 
     /// Once a frame: a finger resting on a stack picks half of it.
     pub(in crate::game) fn slot_touch_frame(
-        &mut self, lp: &mut crate::game::ClientTurn,
+        &mut self,
+        lp: &mut crate::game::ClientTurn,
         event_loop: &dyn EventLoopCtl,
         id: WindowId,
     ) {
-        if !self.slot_touch_screen() {
+        if !self.slot_touch_screen(lp) {
             self.client.touch.slots = SlotTouch::default();
             return;
         }
@@ -347,7 +359,9 @@ impl crate::game::ClientGame<'_> {
         let (Some(slot), false, device) = (down.slot, down.held, down.touch.device_id) else {
             return;
         };
-        if down.at.elapsed() < HOLD || self.touch_display_slot(slot) || !self.touch_has_stack(lp, slot)
+        if down.at.elapsed() < HOLD
+            || self.touch_display_slot(slot)
+            || !self.touch_has_stack(lp, slot)
         {
             return;
         }
@@ -361,7 +375,8 @@ impl crate::game::ClientGame<'_> {
     /// A tap at `at`: on a slot (`Some`), or outside the window, on the Destroy Item slot or on a
     /// tab's grid of items off its cells.
     fn touch_slot_tap(
-        &mut self, lp: &mut crate::game::ClientTurn,
+        &mut self,
+        lp: &mut crate::game::ClientTurn,
         event_loop: &dyn EventLoopCtl,
         id: WindowId,
         device: DeviceId,
@@ -389,7 +404,15 @@ impl crate::game::ClientGame<'_> {
             (Some(p), Some(slot)) if slot == p.slot => {
                 if !p.half && p.at.elapsed() < DOUBLE_TAP && !self.touch_display_slot(slot) {
                     let before = self.touch_contents(lp);
-                    self.touch_slot_click(lp, event_loop, id, device, slot, MouseButton::Left, true);
+                    self.touch_slot_click(
+                        lp,
+                        event_loop,
+                        id,
+                        device,
+                        slot,
+                        MouseButton::Left,
+                        true,
+                    );
                     self.touch_slide(lp, &before, p.slot);
                 }
                 self.touch_unpick(lp, event_loop, id, device);
@@ -400,8 +423,16 @@ impl crate::game::ClientGame<'_> {
                 self.touch_slot_click(lp, event_loop, id, device, slot, MouseButton::Left, false);
                 // What the hand still holds goes back where the pick was: a swapped stack, what did
                 // not fit (onto a creative tab, which takes it away).
-                if self.carried.is_some() {
-                    self.touch_slot_click(lp, event_loop, id, device, p.slot, MouseButton::Left, false);
+                if lp.common.pl.carried.is_some() {
+                    self.touch_slot_click(
+                        lp,
+                        event_loop,
+                        id,
+                        device,
+                        p.slot,
+                        MouseButton::Left,
+                        false,
+                    );
                 }
                 self.touch_slide(lp, &before, p.slot);
                 self.touch_unpick(lp, event_loop, id, device);
@@ -436,7 +467,8 @@ impl crate::game::ClientGame<'_> {
     /// mouse's drag does it (pressed on the first, moved over the rest, let go), what the hand
     /// keeps going back where the pick was. Across one slot it is a tap there.
     fn touch_spread_end(
-        &mut self, lp: &mut crate::game::ClientTurn,
+        &mut self,
+        lp: &mut crate::game::ClientTurn,
         event_loop: &dyn EventLoopCtl,
         id: WindowId,
         device: DeviceId,
@@ -460,7 +492,8 @@ impl crate::game::ClientGame<'_> {
                 self.touch_grab(lp, event_loop, id, device, p);
                 for (i, &slot) in slots.iter().enumerate() {
                     let position = self.touch_slot_center(lp, slot);
-                    self.handle_window_event(lp, 
+                    self.handle_window_event(
+                        lp,
                         event_loop,
                         id,
                         WindowEvent::CursorMoved {
@@ -484,17 +517,18 @@ impl crate::game::ClientGame<'_> {
     /// What the hand still holds after the pick was used goes back where the pick was; what is
     /// left of a tab's item goes, as the creative screen's cursor does.
     fn touch_put_back(
-        &mut self, lp: &mut crate::game::ClientTurn,
+        &mut self,
+        lp: &mut crate::game::ClientTurn,
         event_loop: &dyn EventLoopCtl,
         id: WindowId,
         device: DeviceId,
         p: Picked,
     ) {
-        if self.carried.is_none() {
+        if lp.common.pl.carried.is_none() {
             return;
         }
         if self.touch_display_slot(p.slot) {
-            self.carried = None;
+            lp.common.pl.carried = None;
         } else {
             self.touch_slot_click(lp, event_loop, id, device, p.slot, MouseButton::Left, false);
         }
@@ -503,7 +537,11 @@ impl crate::game::ClientGame<'_> {
     /// Where a pick let go of at window position `p` is clicked with in hand when `p` is on no
     /// slot: the creative screen's Destroy Item slot (its middle, as a finger means a slot a
     /// little past its frame), or `p` on a tab's grid of items off its cells.
-    fn touch_drop_at(&mut self, lp: &mut crate::game::ClientTurn, p: PhysicalPosition<f64>) -> Option<PhysicalPosition<f64>> {
+    fn touch_drop_at(
+        &mut self,
+        lp: &mut crate::game::ClientTurn,
+        p: PhysicalPosition<f64>,
+    ) -> Option<PhysicalPosition<f64>> {
         if self.client.screen != Screen::Creative {
             return None;
         }
@@ -519,13 +557,15 @@ impl crate::game::ClientGame<'_> {
     }
 
     fn touch_mouse_button(
-        &mut self, lp: &mut crate::game::ClientTurn,
+        &mut self,
+        lp: &mut crate::game::ClientTurn,
         event_loop: &dyn EventLoopCtl,
         id: WindowId,
         device: DeviceId,
         state: ElementState,
     ) {
-        self.handle_window_event(lp, 
+        self.handle_window_event(
+            lp,
             event_loop,
             id,
             WindowEvent::MouseInput {
@@ -538,7 +578,10 @@ impl crate::game::ClientGame<'_> {
     }
 
     /// What every slot holds now (a creative tab's display slots aside: they never change).
-    fn touch_contents(&mut self, lp: &mut crate::game::ClientTurn) -> Vec<(usize, Option<ItemStack>)> {
+    fn touch_contents(
+        &mut self,
+        lp: &mut crate::game::ClientTurn,
+    ) -> Vec<(usize, Option<ItemStack>)> {
         // Bedrock Inventory: its inventory's window has them all, whichever is worked with.
         self.bedrock_for_slot(lp, 0);
         let slots: Vec<usize> = self
@@ -546,12 +589,20 @@ impl crate::game::ClientGame<'_> {
             .into_iter()
             .filter(|&s| !self.touch_display_slot(s))
             .collect();
-        slots.into_iter().map(|s| (s, self.slot_view(lp, s))).collect()
+        slots
+            .into_iter()
+            .map(|s| (s, self.slot_view(lp, s)))
+            .collect()
     }
 
     /// Each slot that gained a stack since `before` gets it sliding in from the slot that lost
     /// it (else from `from`, the picked slot: a creative tab's).
-    fn touch_slide(&mut self, lp: &crate::game::ClientTurn, before: &[(usize, Option<ItemStack>)], from: usize) {
+    fn touch_slide(
+        &mut self,
+        lp: &crate::game::ClientTurn,
+        before: &[(usize, Option<ItemStack>)],
+        from: usize,
+    ) {
         let same = |a: &ItemStack, b: &ItemStack| a.item == b.item && a.extra == b.extra;
         let (mut lost, mut gained) = (Vec::new(), Vec::new());
         for (slot, old) in before {
@@ -586,7 +637,8 @@ impl crate::game::ClientGame<'_> {
     /// Takes the picked stack into the hand: all of it, half of it (the right button), or a full
     /// stack of a creative tab's item (Shift-click on it).
     fn touch_grab(
-        &mut self, lp: &mut crate::game::ClientTurn,
+        &mut self,
+        lp: &mut crate::game::ClientTurn,
         event_loop: &dyn EventLoopCtl,
         id: WindowId,
         device: DeviceId,
@@ -606,7 +658,8 @@ impl crate::game::ClientGame<'_> {
 
     /// Picks a stack (drawn by `draw_slot_pick`).
     fn touch_pick(
-        &mut self, lp: &mut crate::game::ClientTurn,
+        &mut self,
+        lp: &mut crate::game::ClientTurn,
         event_loop: &dyn EventLoopCtl,
         id: WindowId,
         device: DeviceId,
@@ -622,15 +675,28 @@ impl crate::game::ClientGame<'_> {
     }
 
     /// Lets go of the pick.
-    fn touch_unpick(&mut self, lp: &mut crate::game::ClientTurn, event_loop: &dyn EventLoopCtl, id: WindowId, device: DeviceId) {
+    fn touch_unpick(
+        &mut self,
+        lp: &mut crate::game::ClientTurn,
+        event_loop: &dyn EventLoopCtl,
+        id: WindowId,
+        device: DeviceId,
+    ) {
         self.client.touch.slots.picked = None;
         self.touch_unhover(lp, event_loop, id, device);
     }
 
     /// The cursor out of the window: no slot shows hovered, no tooltip follows the finger.
-    fn touch_unhover(&mut self, lp: &mut crate::game::ClientTurn, event_loop: &dyn EventLoopCtl, id: WindowId, device: DeviceId) {
+    fn touch_unhover(
+        &mut self,
+        lp: &mut crate::game::ClientTurn,
+        event_loop: &dyn EventLoopCtl,
+        id: WindowId,
+        device: DeviceId,
+    ) {
         let away = PhysicalPosition::new(-1000.0, -1000.0);
-        self.handle_window_event(lp, 
+        self.handle_window_event(
+            lp,
             event_loop,
             id,
             WindowEvent::CursorMoved {
@@ -642,7 +708,11 @@ impl crate::game::ClientGame<'_> {
     }
 
     /// The middle of a slot, in window pixels.
-    fn touch_slot_center(&mut self, lp: &mut crate::game::ClientTurn, slot: usize) -> PhysicalPosition<f64> {
+    fn touch_slot_center(
+        &mut self,
+        lp: &mut crate::game::ClientTurn,
+        slot: usize,
+    ) -> PhysicalPosition<f64> {
         self.bedrock_for_slot(lp, slot);
         let batch = self.touch_gui_batch();
         let (ox, oy) = self.inventory_origin(lp, &batch);
@@ -651,7 +721,12 @@ impl crate::game::ClientGame<'_> {
     }
 
     /// Where `slot` is on the screen (GUI pixels), in whichever window shows it.
-    fn touch_slot_gui(&mut self, lp: &mut crate::game::ClientTurn, slot: usize, batch: &HudBatch) -> (f32, f32) {
+    fn touch_slot_gui(
+        &mut self,
+        lp: &mut crate::game::ClientTurn,
+        slot: usize,
+        batch: &HudBatch,
+    ) -> (f32, f32) {
         self.bedrock_for_slot(lp, slot);
         let (ox, oy) = self.inventory_origin(lp, batch);
         let (sx, sy) = self.slot_position(lp, slot);
@@ -664,7 +739,8 @@ impl crate::game::ClientGame<'_> {
     }
 
     fn touch_slot_click(
-        &mut self, lp: &mut crate::game::ClientTurn,
+        &mut self,
+        lp: &mut crate::game::ClientTurn,
         event_loop: &dyn EventLoopCtl,
         id: WindowId,
         device: DeviceId,
@@ -678,7 +754,8 @@ impl crate::game::ClientGame<'_> {
 
     /// A mouse click at a window position, Shift held for it when asked.
     fn touch_click_at(
-        &mut self, lp: &mut crate::game::ClientTurn,
+        &mut self,
+        lp: &mut crate::game::ClientTurn,
         event_loop: &dyn EventLoopCtl,
         id: WindowId,
         device: DeviceId,
@@ -693,7 +770,8 @@ impl crate::game::ClientGame<'_> {
                 KeyCode::ShiftLeft,
             )
         });
-        self.handle_window_event(lp, 
+        self.handle_window_event(
+            lp,
             event_loop,
             id,
             WindowEvent::CursorMoved {
@@ -703,7 +781,8 @@ impl crate::game::ClientGame<'_> {
             InputOrigin::User,
         );
         for state in [ElementState::Pressed, ElementState::Released] {
-            self.handle_window_event(lp, 
+            self.handle_window_event(
+                lp,
                 event_loop,
                 id,
                 WindowEvent::MouseInput {
@@ -724,8 +803,12 @@ impl crate::game::ClientGame<'_> {
     }
 
     /// The touch inventory over the screen: stacks sliding to their slots, and the pick.
-    pub(in crate::game) fn draw_slot_touch(&mut self, lp: &mut crate::game::ClientTurn, batch: &mut HudBatch) {
-        if !self.slot_touch_screen() {
+    pub(in crate::game) fn draw_slot_touch(
+        &mut self,
+        lp: &mut crate::game::ClientTurn,
+        batch: &mut HudBatch,
+    ) {
+        if !self.slot_touch_screen(lp) {
             return;
         }
         self.draw_slides(lp, batch);
@@ -799,7 +882,15 @@ impl crate::game::ClientGame<'_> {
             let slot_grey = rgba(139, 139, 139, 255);
             batch.fill(&self.client.gui.atlas, tx, ty, 16.0, 16.0, slot_grey);
             let (x, y) = (fx + (tx - fx) * eased, fy + (ty - fy) * eased);
-            self.draw_slot_item(lp, batch, None, usize::MAX, &Some(slide.stack.clone()), x, y);
+            self.draw_slot_item(
+                lp,
+                batch,
+                None,
+                usize::MAX,
+                &Some(slide.stack.clone()),
+                x,
+                y,
+            );
             kept.push(slide);
         }
         self.client.touch.slots.slides = kept;
@@ -853,7 +944,7 @@ impl crate::game::ClientGame<'_> {
             ((x + 8.0 - width / 2.0).max(4.0), bottom + GAP)
         };
         // draw_tooltip puts the box 12 right of and 12 above the point it is given.
-        self.draw_tooltip_lines(batch, &lines, tx - 12.0, ty + 12.0);
+        self.draw_tooltip_lines(lp, batch, &lines, tx - 12.0, ty + 12.0);
     }
 
     /// Tooltip lines wrapped to `width` GUI pixels (left whole when that is too narrow to read).

@@ -542,7 +542,7 @@ impl crate::game::ClientGame<'_> {
                 .ok_or_else(|| format!("missing argument {i} for {}", words[0]))
         };
         let ok = || Ok(Some(json!({ "ok": true })));
-        if let Some(value) = self.perf_command(&words)? {
+        if let Some(value) = self.perf_command(lp, &words)? {
             return Ok(Some(value));
         }
         if let Some(value) = self.touch_command(lp, &words)? {

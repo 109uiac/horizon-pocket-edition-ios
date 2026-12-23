@@ -39,7 +39,7 @@ impl ServerGame<'_> {
                 let message = super::dedicated::panic_message(payload.as_ref());
                 log::error!("The server thread panicked: {message}");
                 if let Err(crash_payload) = catch_unwind(AssertUnwindSafe(|| {
-                    self.with_turn(lp, |g, lp| g.prepare_server_crash(lp));
+                    self.with_turn(|g, lp| g.prepare_server_crash(lp));
                 })) {
                     log::error!(
                         "Preparing server crash save panicked: {}",
@@ -53,7 +53,7 @@ impl ServerGame<'_> {
             }
         };
         let shutdown = match catch_unwind(AssertUnwindSafe(|| {
-            self.with_turn(lp, |g, lp| g.shutdown_started_server(lp, dedicated, crashed, orderly))
+            self.with_turn(|g, lp| g.shutdown_started_server(lp, dedicated, crashed, orderly))
         })) {
             Ok(shutdown) => shutdown,
             Err(payload) => {
@@ -454,7 +454,7 @@ impl ServerGame<'_> {
         };
         let mut parked = Some(parked);
         let outcome = catch_unwind(AssertUnwindSafe(|| {
-            self.with_turn(lp, |g, lp| {
+            self.with_turn(|g, lp| {
                 let mut failure = parked.as_ref().and_then(|saved| saved.failure.clone());
                 let drove = g.drive_shutdown_blockers(lp, &mut failure);
                 let outcome = g.stop_all_levels(lp);

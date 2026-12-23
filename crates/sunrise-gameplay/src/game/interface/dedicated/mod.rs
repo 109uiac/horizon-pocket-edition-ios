@@ -1027,12 +1027,12 @@ impl crate::game::ServerGame<'_> {
         self.server.server_lists.0 = Some(lists.clone());
         log("INFO", &format!("Preparing level \"{level_name}\""));
         let level_load_started = Instant::now();
-        let new_world = self.with_turn(lp, |g, lp| {
+        let new_world = self.with_turn(|g, lp| {
             g.prepare_world_metadata(lp, &world_dir, &props, allow_missing_mods)
         })?;
         let folder = world_dir.to_string_lossy().into_owned();
         // The mods' common and server configs, read before the server starts.
-        self.with_turn(lp, |g, lp| g.native_configs_server_start(lp, &world_dir, true));
+        self.with_turn(|g, lp| g.native_configs_server_start(lp, &world_dir, true));
         let prepared = self.prepare_world_and_rules(WorldRequest::new(
             &folder,
             Some(&level_name),
@@ -1041,7 +1041,7 @@ impl crate::game::ServerGame<'_> {
             None,
             Arc::new(sunrise_gameplay_common::game::api_values::game_rule_registry()),
         )?)?;
-        self.with_turn(lp, |g, lp| {
+        self.with_turn(|g, lp| {
             g.native_server_about_to_start(lp, true);
             g.native_lifecycle_open_started(lp);
         });
@@ -1059,11 +1059,11 @@ impl crate::game::ServerGame<'_> {
             items.loot_generation_arc(),
             crate::game::loot_facts::owned_generation_sources(Arc::new(tags), &items),
         );
-        let opened_packs = self.with_turn(lp, |g, lp| g.finish_open_world(lp, prepared))?;
+        let opened_packs = self.with_turn(|g, lp| g.finish_open_world(lp, prepared))?;
         // WorldLoader: the world's packs must load before the server starts. The data store is read
         // now rather than at the first tick (reading parses functions; it runs none), and a broken
         // predicate graph stops the start before anything listens (a partial check: predicate_graph.rs).
-        self.with_turn(lp, |g, lp| g.ensure_datapacks(lp));
+        self.with_turn(|g, lp| g.ensure_datapacks(lp));
         let store = &self.server.fns.0.store;
         let tag = |id: &str| {
             let (ns, path) = id.split_once(':').unwrap_or(("minecraft", id));
@@ -1094,7 +1094,7 @@ impl crate::game::ServerGame<'_> {
         // DedicatedServer.initServer: worldData.setGameType; forceDifficulty.
         // `load_world` restored difficulty from level.dat; server.properties wins
         // (vanilla's forceDifficulty), including health_rules used for despawn (#4694).
-        self.with_turn(lp, |g, lp| g.set_default_game_mode(lp, game_mode));
+        self.with_turn(|g, lp| g.set_default_game_mode(lp, game_mode));
         // MinecraftServer.setDifficulty: a hardcore world is always hard.
         self.common.ui.difficulty = if self.common.level.hardcore {
             3
@@ -1102,20 +1102,20 @@ impl crate::game::ServerGame<'_> {
             props.difficulty as u8
         };
         self.common.level.set_difficulty(self.common.ui.difficulty);
-        self.with_turn(lp, |g, lp| g.common.sync_rules(&mut lp.common));
+        self.with_turn(|g, lp| g.common.sync_rules(&mut lp.common));
         // DedicatedServer.initServer: a legacy `announce-player-achievements`
         // sets the show_advancement_messages rule once, as the file is read.
         if let Some(announce) = props.announce_player_achievements {
             let value = sunrise_game_data::gamerules::Value::Bool(announce);
             if self.common.ui.rules.set("show_advancement_messages", value) {
-                self.with_turn(lp, |g, lp| {
+                self.with_turn(|g, lp| {
                     g.game_rule_changed(lp, "minecraft:show_advancement_messages", value, None)
                 });
             }
         }
         self.server.settings.render_distance = effective_view_distance(props.view_distance);
         self.server.settings.simulation_distance = props.simulation_distance.clamp(2, 32);
-        self.with_turn(lp, |g, lp| {
+        self.with_turn(|g, lp| {
             // Nothing is kept around the spawn while nobody is on.
             lp.lv.streaming.radius = -1;
             g.prepare_levels(lp)
@@ -1259,7 +1259,7 @@ impl crate::game::ServerGame<'_> {
         if let Some(sync) = sync {
             sync.adopt(&self.pack_files());
         }
-        self.with_turn(lp, |g, lp| g.lan_host(lp, settings, net, config))?;
+        self.with_turn(|g, lp| g.lan_host(lp, settings, net, config))?;
         if let Some(host) = self.server.lan.as_mut() {
             host.settings.port = host.hub.lan.listen_on(listener, false)?;
         }
@@ -1280,7 +1280,7 @@ impl crate::game::ServerGame<'_> {
             );
             host.hub.transfers = Some(transfers);
         }
-        self.with_turn(lp, |g, lp| g.sync_ops(lp, &lists));
+        self.with_turn(|g, lp| g.sync_ops(lp, &lists));
         if let Some(host) = self.server.lan.as_mut() {
             // The viewed areas' chunk caps (#3716): server.toml's `max_viewed_*` settings.
             let (caps, clamped) = viewed::ViewedCaps::from_properties(|key| props.raw.get(key));
@@ -1307,7 +1307,7 @@ impl crate::game::ServerGame<'_> {
         log("INFO", &startup_done(level_load_time));
         // DedicatedServer.initServer ends with saveEverything(false, true, true)
         // followed by handleServerStarting(this), then runServer fires ServerStartedEvent.
-        self.with_turn(lp, |g, lp| -> Result<()> {
+        self.with_turn(|g, lp| -> Result<()> {
             if g.save_dedicated_checkpoint(lp, "server startup")? == 0 {
                 g.log_saved_levels(lp);
             }
@@ -1316,7 +1316,7 @@ impl crate::game::ServerGame<'_> {
         if let Some(host) = self.server.lan.as_mut() {
             host.hub.entity_range_percent = props.entity_broadcast_range_percentage;
         }
-        self.with_turn(lp, |g, lp| {
+        self.with_turn(|g, lp| {
             g.start_loaded_dedicated_world(lp, &opened_packs);
             // The dedicated server's open is complete before its first tick.
             g.native_lifecycle_world_ready(lp);
@@ -1354,7 +1354,7 @@ impl crate::game::ServerGame<'_> {
         };
         sunrise_sim::server_perf::warm_hardware();
         if let Some(file) = std::env::var_os("SUNRISE_TRACE").filter(|f| !f.is_empty()) {
-            self.with_turn(lp, |g, lp| {
+            self.with_turn(|g, lp| {
                 g.record_report(
                     lp,
                     &mut state,
@@ -1394,7 +1394,7 @@ impl crate::game::ServerGame<'_> {
         while !self.stop_now(&state) {
             #[cfg(feature = "state-digest")]
             if let Some(scene) = &mut scene {
-                if !self.with_turn(lp, |game, lp| scene.before_tick(lp, game, &mut state))? {
+                if !self.with_turn(|game, lp| scene.before_tick(lp, game, &mut state))? {
                     break;
                 }
                 next = Instant::now();
@@ -1419,7 +1419,7 @@ impl crate::game::ServerGame<'_> {
                         true
                     }
                 };
-                self.with_turn(lp, |g, lp| {
+                self.with_turn(|g, lp| {
                     if console_on_tick {
                         while let Ok(line) = state.console.try_recv() {
                             g.console_line(lp, &mut state, &line);
@@ -1453,7 +1453,7 @@ impl crate::game::ServerGame<'_> {
                     ),
                 );
                 let saved =
-                    self.with_turn(lp, |g, lp| g.save_dedicated_checkpoint(lp, "pause on empty"));
+                    self.with_turn(|g, lp| g.save_dedicated_checkpoint(lp, "pause on empty"));
                 crate::game::server_side::entity_io::continue_past_refusals(
                     saved.map(|_| ()),
                     format_args!("the dedicated pause save"),
@@ -1483,7 +1483,7 @@ impl crate::game::ServerGame<'_> {
                         });
                     }
                 };
-                self.with_turn(lp, |game, lp| match &mut state.report {
+                self.with_turn(|game, lp| match &mut state.report {
                     Some(recording) => {
                         let sampled = recording.sample_next();
                         super::tick_profile::set_sampling(sampled);
@@ -1505,15 +1505,15 @@ impl crate::game::ServerGame<'_> {
                 }
             };
             if state.report.as_ref().is_some_and(report::Recording::done) {
-                self.with_turn(lp, |g, lp| g.finish_perf_capture(lp, &mut state, StopReason::Normal));
+                self.with_turn(|g, lp| g.finish_perf_capture(lp, &mut state, StopReason::Normal));
             }
-            self.with_turn(lp, |g, lp| g.serve_perf_requests(lp, &mut state));
+            self.with_turn(|g, lp| g.serve_perf_requests(lp, &mut state));
             let done = report::log_saved(&mut state.perf, false);
             self.perf_captures_done(done);
             // DedicatedServer.sendLowDiskSpaceWarning: the operators hear of it
             // (no window drains the toasts here).
             if sunrise_sim::chunk_io::PROCESS_REPORTS.take().low_disk_space {
-                self.with_turn(lp, |g, lp| {
+                self.with_turn(|g, lp| {
                     if let Some(host) = g.server.lan.as_ref() {
                         let players = crate::game::server_side::players::ServerPlayersRef::new(
                             &g.server.players,
@@ -1543,7 +1543,7 @@ impl crate::game::ServerGame<'_> {
                 .map_or_else(Vec::new, |h| h.hub.tick_time_subscribers());
             // MinecraftServer.tickServer records each tick's time, for /tick query (and the status).
             self.common.clock.record(tick_start.elapsed());
-            self.with_turn(lp, |game, lp| {
+            self.with_turn(|game, lp| {
                 state.perf.tick(
                     state.perf_epoch.elapsed().as_secs_f64(),
                     tick_start.elapsed().as_secs_f32() * 1000.0,
@@ -1558,7 +1558,7 @@ impl crate::game::ServerGame<'_> {
             #[cfg(feature = "state-digest")]
             if let Some(scene) = &mut scene {
                 if state.perf.capturing() {
-                    self.with_turn(lp, |g, lp| g.poll_server_memory_snapshot(lp, &mut state));
+                    self.with_turn(|g, lp| g.poll_server_memory_snapshot(lp, &mut state));
                 }
                 scene.fence(self, true)?;
                 continue;
@@ -1597,7 +1597,7 @@ impl crate::game::ServerGame<'_> {
         if let Some(watchdog) = &watchdog {
             watchdog.running.store(false, Ordering::Relaxed);
         }
-        self.with_turn(lp, |g, lp| g.finish_perf_capture(lp, &mut state, StopReason::Shutdown));
+        self.with_turn(|g, lp| g.finish_perf_capture(lp, &mut state, StopReason::Shutdown));
         let done = report::log_saved(&mut state.perf, true);
         self.perf_captures_done(done);
         match crashed {

@@ -1,8 +1,4 @@
 use super::*;
-#[path = "packets_entity/starling.rs"]
-mod starling;
-#[allow(unused_imports)]
-pub use self::starling::*;
 #[cfg(feature = "client")]
 use crate::game::client_side::replicas::{
     ClientEffectBodies, ClientEffects, ReplicaReceiveTarget, ReplicaRegistry, run_on_assign,
@@ -153,8 +149,18 @@ impl ClientEntityEffects<'_, '_> {
     }
 
     fn local_pose_flags(&mut self, flags: i8) {
+        // Starling: not a sprint bit from before a sprint command the server has not taken yet
+        // (#1286).
+        let sprinting = flags & 0x08 != 0;
+        let sprint_applies = self.game.client.remote.as_mut().is_none_or(|r| {
+            r.starling
+                .sprint_echoes
+                .applies(sprinting, std::time::Instant::now())
+        });
         if let Some(pl) = self.lp.common.pl.player.as_mut() {
-            pl.sprinting = flags & 0x08 != 0;
+            if sprint_applies {
+                pl.sprinting = sprinting;
+            }
             pl.fall_flying = flags & -128 != 0;
         }
         let on_fire = flags & 0x01 != 0;
@@ -1137,8 +1143,6 @@ impl crate::game::ClientGame<'_> {
         for entry in &p.values {
             self.assign_entity_data_entry(lp, (p.id, key, kind), entry)?;
         }
-        // Starling: any entity's custom name (armor stand holograms, objects).
-        self.remote_names(p.id, &p.values);
         Ok(())
     }
     /// `C::SetEquipment`: its arms of `apply_packet`, guard and order kept.

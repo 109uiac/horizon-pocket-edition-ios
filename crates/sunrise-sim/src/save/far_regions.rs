@@ -136,7 +136,7 @@ impl SaveDir {
         // A folder a world session owns settles its own writes first.
         region::read_region_record_bound(
             self.region_storage(Folder::Region),
-            self.outstanding.binding(),
+            self.outstanding.binding().as_ref(),
             x,
             z,
         )

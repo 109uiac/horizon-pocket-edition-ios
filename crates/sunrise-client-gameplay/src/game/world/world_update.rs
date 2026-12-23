@@ -29,7 +29,7 @@ impl crate::game::ClientGame<'_> {
             self.clear_lod();
             self.all_sections_changed(lp);
         }
-        sunrise_level::spans::time("prepare_lod", || self.prepare_lod());
+        sunrise_level::spans::time("prepare_lod", || self.prepare_lod(lp));
 
         // The columns the single-player server changed in bulk without sending them, which far terrain still drew
 
@@ -300,7 +300,9 @@ impl crate::game::ClientGame<'_> {
             renderer.set_terrain_loading(
                 arriving || (meshing && self.client.view_arrival.recent(now)) || sampling,
             );
-            if let (Some(lod), Some(player)) = (&mut self.client.lod.0, &lp.common.pl.player) {
+            if let (Some(lod), Some(player)) =
+                (&mut self.client.lod.0, lp.common.pl.player.as_ref())
+            {
                 let lod_distance = sunrise_client::graphics::lod_distance_capped(
                     far_distance,
                     &renderer.info,
@@ -435,7 +437,7 @@ impl crate::game::ClientGame<'_> {
     pub(in crate::game) fn client_clear_lod(&mut self) {
         self.clear_lod();
     }
-    pub(in crate::game::client_side) fn prepare_lod(&mut self) {
+    pub(in crate::game::client_side) fn prepare_lod(&mut self, lp: &crate::game::ClientTurn) {
         let enabled = self.far_terrain_choice().0 > 0
             && self.client.renderer.0.is_some()
             && lp.common.pl.player.is_some()

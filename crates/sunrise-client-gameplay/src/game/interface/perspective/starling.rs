@@ -15,6 +15,40 @@ pub(in crate::game::client_side) struct PreviewBody<'a> {
     pub yaw: f32,
 }
 
+impl<'a> PreviewBody<'a> {
+    /// The body of a player drawn outside any world (the title screen's, the wardrobe's): `m`
+    /// standing at the origin, with `synced` made for it (`MobSyncedWork::for_mob`).
+    pub(in crate::game::client_side) fn standing(m: &Mob, synced: MobSyncedRef<'a>) -> Self {
+        let kind = m.kind.type_key;
+        let base = EntityBase::new(
+            mod_api::EntityId::new(0).expect("0 is an entity id"),
+            kind,
+            [0; 4],
+            Vec3::ZERO,
+            sunrise_sim::store::base::DEFAULT_MAX_AIR,
+        );
+        let pose = OwnedPose {
+            pos: Vec3::ZERO,
+            old_pos: Vec3::ZERO,
+            yaw: 0.0,
+            old_yaw: 0.0,
+            pitch: 0.0,
+            old_pitch: 0.0,
+            head_yaw: 0.0,
+            old_head_yaw: 0.0,
+            eye_height: 1.62,
+            kind,
+        };
+        Self {
+            wire: 0,
+            pose,
+            base,
+            synced,
+            yaw: 0.0,
+        }
+    }
+}
+
 impl crate::game::ClientGame<'_> {
     #[allow(clippy::too_many_arguments)]
     pub(super) fn player_preview(

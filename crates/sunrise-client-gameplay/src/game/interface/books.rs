@@ -293,8 +293,8 @@ impl ClientGame<'_> {
                     self.client.screen = Screen::Playing;
                 }
                 Screen::Creative => {
-                    if let Some(c) = self.carried.take() {
-                        let _ = self.add_stack_to_inventory(c);
+                    if let Some(c) = lp.common.pl.carried.take() {
+                        let _ = self.add_stack_to_inventory(lp, c);
                     }
                     self.client.screen = Screen::Playing;
                 }

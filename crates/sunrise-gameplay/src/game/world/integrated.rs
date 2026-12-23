@@ -221,7 +221,7 @@ impl crate::game::ServerGame<'_> {
         });
         if self.server.profile.server.is_some()
             && let Err(payload) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                self.with_turn(lp, |g, lp| g.finish_server_capture(lp));
+                self.with_turn(|g, lp| g.finish_server_capture(lp));
             }))
         {
             log::error!(
@@ -241,10 +241,10 @@ impl crate::game::ServerGame<'_> {
         opening: Opening,
     ) -> Result<super::server_lifecycle::ServerRunOutcome> {
         let world_name =
-            self.with_turn(lp, |g, lp| g.integrated_open(lp, &launch, &flags, tasks, opening))?;
+            self.with_turn(|g, lp| g.integrated_open(lp, &launch, &flags, tasks, opening))?;
         // IntegratedServer.initServer ends with `ServerStartingEvent`, right before
         // `MinecraftServer.runServer` fires `ServerStartedEvent`.
-        self.with_turn(lp, |g, lp| {
+        self.with_turn(|g, lp| {
             g.native_server_starting(lp, false);
             // The server thread's `server_started` site, before the tick loop.
             g.native_lifecycle_world_ready(lp);
@@ -275,7 +275,7 @@ impl crate::game::ServerGame<'_> {
         ) {
             // The script owns the clock: connection setup and terrain loading
             // cannot add wall-clock-dependent world ticks to oracle output.
-            self.with_turn(lp, |g, lp| g.run_command_harness(lp, script.as_ref(), output.as_ref()))?;
+            self.with_turn(|g, lp| g.run_command_harness(lp, script.as_ref(), output.as_ref()))?;
             return Ok(super::server_lifecycle::ServerRunOutcome::Orderly);
         }
         let slow_ms = self
@@ -301,18 +301,18 @@ impl crate::game::ServerGame<'_> {
         let mut smoothed_tick_ms = 0.0f32;
         let mut failure = None;
         while !flags.stop.load(Ordering::Relaxed) {
-            self.with_turn(lp, |g, lp| g.run_tasks(lp));
+            self.with_turn(|g, lp| g.run_tasks(lp));
             if self.server.hold_server {
                 // Keep servicing control requests so the fixture can release the barrier.
                 // Unlike /tick freeze, no player's queued packets are applied here.
-                self.with_turn(lp, |g, lp| g.wait_for_next_server_tick(lp, &mut next, true));
+                self.with_turn(|g, lp| g.wait_for_next_server_tick(lp, &mut next, true));
                 continue;
             }
             self.server.server_tick_deadline = Some(next + self.common.clock.tick_duration());
             let paused = flags.paused.load(Ordering::Relaxed);
             let ticked =
                 std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> Result<()> {
-                    self.with_turn(lp, |g, lp| {
+                    self.with_turn(|g, lp| {
                         #[cfg(any(test, feature = "test-support"))]
                         if flags.fail_tick.swap(false, Ordering::Relaxed) {
                             g.common.level.name = "saved after integrated tick panic".into();
@@ -350,14 +350,14 @@ impl crate::game::ServerGame<'_> {
                     break;
                 }
             }
-            self.with_turn(lp, |g, lp| {
+            self.with_turn(|g, lp| {
                 g.apply_publish(lp);
                 g.publish_load_view(lp);
                 g.wait_for_next_server_tick(lp, &mut next, paused);
             });
         }
         if let Some(failure) = failure {
-            let finished = self.with_turn(lp, |g, lp| {
+            let finished = self.with_turn(|g, lp| {
                 std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                     g.finish_server_capture(lp);
                 }))

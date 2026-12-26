@@ -29,10 +29,14 @@ on:
         description: Only build the client's test programs for Windows (this branch's and Sunrise's), for a PC with the game's files and a GPU to run
         type: boolean
         default: false
+      windows_targets:
+        description: What windows_tests builds (cargo test's own arguments)
+        type: string
+        default: -p sunrise-client-render -p sunrise-client-gameplay --lib --test standard_pack_gpu_entities
 
 concurrency:
   # Per branch: a sync's branches (its WIP and a port beside it) are checked side by side.
-  group: sync-check-${{ github.ref }}-${{ github.event_name }}-${{ inputs.compat }}-${{ inputs.tests }}-${{ inputs.spirv_bless }}-${{ inputs.windows_tests }}
+  group: sync-check-${{ github.ref }}-${{ github.event_name }}-${{ inputs.compat }}-${{ inputs.tests }}-${{ inputs.spirv_bless }}-${{ inputs.windows_tests }}-${{ inputs.windows_targets }}
   cancel-in-progress: true
 
 permissions:
@@ -336,11 +340,13 @@ jobs:
           CARGO_PROFILE_DEV_DEBUG: 0
           CARGO_TARGET_DIR: C:/Android/target-${{ matrix.name }}
           CARGO_BUILD_JOBS: 3
+          TARGETS: ${{ inputs.windows_targets }}
         run: |
           cd "${{ matrix.folder }}"
           mkdir -p C:/out
-          cargo test --no-run --message-format json -p sunrise-client-render -p sunrise-client-gameplay --lib \
-            --test standard_pack_gpu_entities > C:/out/tb.json
+          # Split into its arguments on purpose.
+          # shellcheck disable=SC2086
+          cargo test --no-run --message-format json $TARGETS > C:/out/tb.json
           python - <<'E'
           import json, os, shutil
           for line in open('C:/out/tb.json', encoding='utf-8'):

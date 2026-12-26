@@ -364,7 +364,6 @@ impl crate::game::ClientGame<'_> {
     }
 
     /// Starling: the look a use acts with (BlockPlaceContext's rotation) and the server
-
     /// is told: the view's, or the finger's with tap to interact.
     pub(in crate::game) fn interaction_rotation(&self, lp: &crate::game::ClientTurn) -> (f32, f32) {
         self.touch_aim_rotation(lp)

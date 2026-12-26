@@ -82,6 +82,16 @@ jobs:
           sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev libudev-dev
           # The fork's pinned Rust (tools/ci/rust-version), as its CI builds with.
           bash tools/ci/rustup_install.sh --profile minimal --component clippy
+      # sunrise-client's lib test is one rustc of ~14 GiB: without the swap ci.yml adds, the runner stopped (exit 143).
+      - name: More swap for the biggest test builds
+        run: |
+          if sudo fallocate -l 12G /mnt/swap-ci && sudo chmod 600 /mnt/swap-ci && sudo mkswap /mnt/swap-ci \
+            && sudo swapon /mnt/swap-ci; then
+            echo "12 GiB more swap"
+          else
+            echo "::warning::no extra swap"
+          fi
+          free -g
       # Starling's own CI cache, read only: the dependencies are mostly the same crates.
       - uses: Swatinem/rust-cache@v2
         with:
@@ -125,6 +135,7 @@ jobs:
         if: always() && github.event_name == 'workflow_dispatch' && inputs.full
         env:
           CARGO_PROFILE_DEV_DEBUG: line-tables-only
+          RUST_TEST_THREADS: 2
         run: |
           set +e
           cargo build -p sunrise-mod-package --features runtime-process --example holder_actor > test.log 2>&1
@@ -212,6 +223,16 @@ jobs:
         run: |
           sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev libudev-dev
           bash tools/ci/rustup_install.sh --profile minimal
+      # sunrise-client's lib test is one rustc of ~14 GiB: without the swap ci.yml adds, the runner stopped (exit 143).
+      - name: More swap for the biggest test builds
+        run: |
+          if sudo fallocate -l 12G /mnt/swap-ci && sudo chmod 600 /mnt/swap-ci && sudo mkswap /mnt/swap-ci \
+            && sudo swapon /mnt/swap-ci; then
+            echo "12 GiB more swap"
+          else
+            echo "::warning::no extra swap"
+          fi
+          free -g
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: sync7-tests
@@ -219,6 +240,7 @@ jobs:
       - name: Rust tests
         env:
           CARGO_PROFILE_DEV_DEBUG: line-tables-only
+          RUST_TEST_THREADS: 2
         run: |
           set +e
           cargo build -p sunrise-mod-package --features runtime-process --example holder_actor > test.log 2>&1

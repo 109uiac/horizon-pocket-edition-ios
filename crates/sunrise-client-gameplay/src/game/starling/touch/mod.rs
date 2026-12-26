@@ -2424,7 +2424,7 @@ mod keyboard_tap_tests {
     fn a_tap_on_a_slot_of_the_phones_menus_decides_the_keyboard() {
         let source = include_str!("../mobile_controls/mod.rs");
         let call = source
-            .find("self.slot_touch_event(events, id, t)")
+            .find("self.slot_touch_event(lp, events, id, t)")
             .expect("mobile_touch hands the menus' slots to slot_touch_event");
         let branch = &source[call..];
         let branch = &branch[..branch.find("return;").expect("the branch returns")];

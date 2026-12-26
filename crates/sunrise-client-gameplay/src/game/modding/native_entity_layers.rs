@@ -760,7 +760,7 @@ impl StockLayerDraw for StockDraw<'_, '_> {
                         (
                             &crate::game::client_side::ClientAtRef {
                                 g: self.game,
-                                lp: &*self.lp,
+                                lp: self.lp,
                             },
                             self.ctx.light,
                         ),

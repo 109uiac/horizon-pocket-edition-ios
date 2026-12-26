@@ -235,6 +235,7 @@ impl ClientGame {
     fn scripted_run(&self) -> bool { self.scripted }
     // Starling: the interface's origin (a phone's safe area); none on a desktop window.
     fn interface_origin(&self) -> [f32; 2] { [0.0, 0.0] }
+    fn interface_frame(&self, frame: sunrise_client::window::GuiFrame) -> sunrise_client::window::GuiFrame { frame }
     fn handle_window_event(&mut self, lp: &mut ClientTurn, _: &dyn EventLoopCtl, _: WindowId, event: WindowEvent,
                            _: input_trace::InputOrigin) {
         // The `Focused` arm of the game's handler, as far as the pointer goes.
@@ -558,6 +559,7 @@ fn main() {
                                   method(source, "capture") + "\n" +
                                   method(source, "pointer_space") + "\n" +
                                   method(source, "pointer_projection") + "\n" +
+                                  method(source, "full_gui_frame_for") + "\n" +
                                   method(source, "gui_frame_for") + "\n" +
                                   method(source, "set_window_cursor") + "\n" +
                                   method(source, "in_interface") + "\n" +

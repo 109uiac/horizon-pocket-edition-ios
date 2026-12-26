@@ -412,7 +412,7 @@ impl crate::game::ClientGame<'_> {
                     camera,
                     alpha as f32,
                     (
-                        &crate::game::client_side::ClientAtRef { g: self, lp: &*lp }
+                        &crate::game::client_side::ClientAtRef { g: self, lp }
                             as &dyn sunrise_client::mobs::render::RenderDataSource,
                         packed,
                     ),

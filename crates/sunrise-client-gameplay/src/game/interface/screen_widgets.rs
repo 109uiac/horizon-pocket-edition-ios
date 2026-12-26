@@ -1977,6 +1977,14 @@ impl crate::game::ClientGame<'_> {
         consumed || released
     }
 
+    /// Starling: the native action a widget's own press goes to; none on the title's screens, which
+    /// no dispatch below knows. They take the press by its place, as widgets with no action do:
+    /// with a mod that reads a screen's widgets on, Create New World's game rules (drawn by the
+    /// screen World Options opens too) and the Yes and No questions lost every press (#1528).
+    fn child_action(&self, action: Option<u64>) -> Option<u64> {
+        action.filter(|_| !self.title_input_active())
+    }
+
     /// Dispatch a press directly to the selected engine child's native action bound on its
     /// reconciled widget record, without re-entering whole-screen coordinate hit-testing.
     /// Reads [`widgets::is_programmatic_widget_press`] so programmatic `press(id)` never retargets
@@ -2238,7 +2246,7 @@ impl crate::game::ClientGame<'_> {
                 Ok(false)
             }
             DragTarget::Ready(target) => {
-                if let Some(tag) = target.native_action {
+                if let Some(tag) = self.child_action(target.native_action) {
                     let mapped_cursor = if let Some((resolved, original)) = target.redirect {
                         Self::map_redirect_cursor(self.client.cursor, resolved, original)
                     } else {
@@ -2355,7 +2363,7 @@ impl crate::game::ClientGame<'_> {
                     Ok(false)
                 }
                 ReleaseTarget::Matched(target) => {
-                    if let Some(tag) = target.native_action {
+                    if let Some(tag) = self.child_action(target.native_action) {
                         self.dispatch_selected_child_release(lp, tag, button)
                     } else {
                         self.dispatch_selected_engine_target(&target, |game| {
@@ -2467,7 +2475,7 @@ impl crate::game::ClientGame<'_> {
                 } else {
                     self.client.cursor
                 };
-                let res = if let Some(tag) = native_action {
+                let res = if let Some(tag) = self.child_action(native_action) {
                     self.dispatch_selected_child_press(lp, tag, button, mapped_cursor, original)
                 } else {
                     self.dispatch_selected_engine_target(&target, |game| {
@@ -4463,7 +4471,7 @@ impl ScreenWidgets for crate::game::client_side::ClientAt<'_, '_> {
                 }
                 let center = (ox + ow * 0.5, oy + oh * 0.5);
                 let handled = widgets::with_programmatic_widget_press(|| {
-                    if let Some(tag) = native_action {
+                    if let Some(tag) = self.g.child_action(native_action) {
                         self.g
                             .dispatch_selected_child_press(
                                 &mut *self.lp,

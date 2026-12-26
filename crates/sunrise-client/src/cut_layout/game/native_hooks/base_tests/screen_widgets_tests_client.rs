@@ -2794,6 +2794,88 @@ fn title_init_post_lists_and_removes_the_title_screens_own_widgets() {
     });
 }
 
+/// Starling: Create New World's game rules take their presses while a mod reads the screens'
+/// widgets (#1528: on, no rule, Done nor Cancel answered).
+#[test]
+#[ignore = "daily"]
+fn creation_game_rules_take_presses_while_a_mod_reads_the_widgets() {
+    if run_fresh_cases(
+        "cut_layout::game::client_side::native_hooks_client::base::screen_widgets_tests::creation_game_rules_take_presses_while_a_mod_reads_the_widgets",
+        "SUNRISE_WIDGETS_CREATION_RULES",
+        &["window"],
+    ) {
+        return;
+    }
+    struct ReadsWidgets;
+    #[mod_api::__subscriptions]
+    impl Hooks for ReadsWidgets {
+        fn screen_init_post(&self, _: &dyn ClientHost, event: &mut ScreenInitPostEvent<'_>) {
+            let _ = event.widgets.children();
+        }
+    }
+    let mods = vec![ModEntry::new("reads_widgets", Box::new(ReadsWidgets))];
+    with_mods(mods.into(), || {
+        with_client_game(|game| {
+            game.with_here(|game, lp| {
+                let (_event_loop, win_id) = attach_offscreen_window(game, lp);
+                let saves = std::env::temp_dir().join("sunrise-creation-rules-test-no-saves");
+                game.client.title.0 = Some(game.new_title(saves));
+                game.client
+                    .title
+                    .0
+                    .as_mut()
+                    .unwrap()
+                    .open_by_id("world_select");
+                game.observe_screen(lp);
+                let mut serial = 0;
+                let mut drawn =
+                    |game: &mut sunrise_client_gameplay::game::ClientGame<'_>,
+                     lp: &mut sunrise_client_gameplay::game::ClientTurn| {
+                        serial += 1;
+                        let _ = game.hud_layers(lp, [640, 480]);
+                        sunrise_client::widgets::end_frame(serial);
+                        sunrise_client::widgets::last_labelled()
+                    };
+                let mut click = |game: &mut sunrise_client_gameplay::game::ClientGame<'_>,
+                                 lp: &mut sunrise_client_gameplay::game::ClientTurn,
+                                 key: &str| {
+                    let label = sunrise_client::lang::get(key);
+                    let shown = drawn(game, lp);
+                    let Some(widget) = shown.iter().find(|w| w.label == label) else {
+                        let labels: Vec<_> = shown.iter().map(|w| &w.label).collect();
+                        panic!("no {label} in {labels:?}");
+                    };
+                    let (x, y, w, h) = (widget.x, widget.y, widget.w, widget.h);
+                    move_mouse(
+                        game,
+                        lp,
+                        win_id,
+                        f64::from(x + w / 2.0),
+                        f64::from(y + h / 2.0),
+                    );
+                    send_mouse_button(game, lp, win_id, MouseButton::Left, true);
+                    send_mouse_button(game, lp, win_id, MouseButton::Left, false);
+                    drawn(game, lp)
+                        .iter()
+                        .filter(|w| w.label == sunrise_client::lang::get("options.off"))
+                        .count()
+                };
+                click(game, lp, "createWorld.tab.more.title");
+                let off = click(game, lp, "selectWorld.gameRules");
+                assert_eq!(click(game, lp, "options.on"), off + 1, "a rule turns off");
+                assert_eq!(click(game, lp, "options.off"), off, "and on again");
+                click(game, lp, "gui.cancel");
+                let title = game.client.title.0.as_mut().unwrap();
+                assert!(title.creation_rules().is_none(), "Cancel closes the rules");
+                click(game, lp, "selectWorld.gameRules");
+                click(game, lp, "gui.done");
+                let title = game.client.title.0.as_mut().unwrap();
+                assert!(title.creation_rules().is_none(), "Done closes the rules");
+            });
+        });
+    });
+}
+
 #[test]
 #[ignore = "daily"]
 fn config_opens_the_mods_own_screen_and_closing_it_returns_to_the_mods_screen() {

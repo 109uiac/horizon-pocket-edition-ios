@@ -5,6 +5,13 @@
 #[allow(unused_imports)]
 use super::*;
 
+/// The id of a player drawn outside any world: ids are above 0, and the game hands them out from 1
+/// up, so no entity has this one. Checked as the game builds: the title screen draws it at once.
+const NOBODY: mod_api::EntityId = match mod_api::EntityId::from_wire(i32::MAX) {
+    Some(id) => id,
+    None => panic!("not an entity id"),
+};
+
 /// The entity `mob_preview` draws its model as: the player's own replica, or one made for the
 /// title screen's player, which has no world to be in.
 pub(in crate::game::client_side) struct PreviewBody<'a> {
@@ -21,7 +28,7 @@ impl<'a> PreviewBody<'a> {
     pub(in crate::game::client_side) fn standing(m: &Mob, synced: MobSyncedRef<'a>) -> Self {
         let kind = m.kind.type_key;
         let base = EntityBase::new(
-            mod_api::EntityId::new(0).expect("0 is an entity id"),
+            NOBODY,
             kind,
             [0; 4],
             Vec3::ZERO,
@@ -40,7 +47,7 @@ impl<'a> PreviewBody<'a> {
             kind,
         };
         Self {
-            wire: 0,
+            wire: NOBODY.get(),
             pose,
             base,
             synced,

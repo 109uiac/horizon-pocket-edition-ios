@@ -441,9 +441,11 @@ const _: () =
     assert!(size_of::<Option<RemovalReason>>() == 1 && align_of::<Option<RemovalReason>>() == 1);
 const _: () = assert!(size_of::<BaseFlags>() == 2 && align_of::<BaseFlags>() == 2);
 const _: () = assert!(size_of::<SyncedBase>() == 12 && align_of::<SyncedBase>() == 4);
+// Starling: 32-bit x86 aligns `u64` and `f64` to 4 bytes, so the record is laid out otherwise there.
 const _: () = assert!(
-    size_of::<EntityBase>() == 128
-        && align_of::<EntityBase>() == 8
-        && offset_of!(EntityBase, uuid) == 64
-        && offset_of!(EntityBase, synced) == 108
+    cfg!(target_arch = "x86")
+        || size_of::<EntityBase>() == 128
+            && align_of::<EntityBase>() == 8
+            && offset_of!(EntityBase, uuid) == 64
+            && offset_of!(EntityBase, synced) == 108
 );

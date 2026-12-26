@@ -125,6 +125,7 @@ fn make_frame<'a>(
         shadow_distance: None,
         depth_far: 4096.0,
         underwater: false,
+        water_plane: None,
         cave_culling: false,
         title: false,
         sky_pass: false,
@@ -203,6 +204,7 @@ fn make_frame<'a>(
         block_flicker: 0.0,
         boss_darken: 0.0,
         menu_blur: None,
+        menu_blur_cache: false,
         chunk_fade: 0.0,
         post_effects: sunrise_client_render::post_chain::Request::none(),
     }

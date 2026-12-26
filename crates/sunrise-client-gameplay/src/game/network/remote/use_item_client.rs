@@ -121,14 +121,17 @@ impl crate::game::ClientGame<'_> {
         let Some(held) = self.with_hand(lp, hand, |g, lp| g.held(&lp.common).cloned()) else {
             return false;
         };
+        // Starling: the server finds what a bucket acts on from this look, so it is the finger's
+        // with tap to interact (#1320: water poured where the view pointed).
+        let (yaw, pitch) = self.interaction_rotation(lp);
         let seq = self.next_sequence();
         self.send(
             lp,
             S::UseItem(play::UseItem {
                 hand: hand_id(hand),
                 sequence: seq,
-                yaw: lp.common.pl.yaw,
-                pitch: lp.common.pl.pitch,
+                yaw,
+                pitch,
             }),
         );
         let Some(info) = self.items().get(&held.item).cloned() else {

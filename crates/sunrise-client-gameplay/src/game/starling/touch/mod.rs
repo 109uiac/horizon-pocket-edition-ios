@@ -116,6 +116,14 @@ pub(super) fn tap_opened_screen(landed: Option<ScreenMark>, now: ScreenMark) -> 
 /// A wide button: 16 GUI pixels tall, as wide as its label, as vanilla's buttons.
 const WIDE_HEIGHT: f32 = 16.0;
 
+/// Whether a held finger, not a tap, uses `info`: food, a bow, armor. A carpet or a saddle is worn
+/// by animals only (`Player.canUseSlot`): a tap places the carpet as any block (#785).
+#[cfg(target_os = "android")]
+pub(super) fn hold_uses(info: &sunrise_client::items::ItemInfo) -> bool {
+    !matches!(info.equip_slot.as_deref(), Some("body" | "saddle"))
+        && sunrise_gameplay_common::game::remote::item_has_use(info)
+}
+
 /// The layout in its file, for the title's options (no game yet).
 fn saved_layout() -> LayoutConfig {
     std::fs::read_to_string(LAYOUT_FILE)
@@ -1025,6 +1033,7 @@ impl crate::game::ClientGame<'_> {
         if self.mobile_controls_enabled() {
             self.client.touch.live = self.touch_playing(lp);
             self.mobile_frame(lp, event_loop);
+            self.touch_slots_frame(lp, event_loop, Instant::now());
             self.touch_keyboard_frame(lp);
             return;
         }
@@ -1053,16 +1062,7 @@ impl crate::game::ClientGame<'_> {
             }
             self.client.touch.faces = faces;
         }
-        if let Some(id) = self.client.window.0.as_ref().map(|w| w.id()) {
-            self.client.touch.pointer.set_hold_presses(
-                self.client.title.0.is_none()
-                    && matches!(self.client.screen, Screen::Inventory | Screen::Creative),
-            );
-            for mouse in self.client.touch.pointer.frame_events(now) {
-                self.handle_window_event(lp, event_loop, id, mouse, InputOrigin::User);
-            }
-            self.slot_touch_frame(lp, event_loop, id);
-        }
+        self.touch_slots_frame(lp, event_loop, now);
         let live = self.touch_playing(lp);
         if self.client.touch.live && !live {
             // A screen opened over the world: let go of everything the fingers held.
@@ -1094,6 +1094,27 @@ impl crate::game::ClientGame<'_> {
         }
         self.touch_gyro(lp);
         self.touch_keyboard_frame(lp);
+    }
+
+    /// Once a frame, with either set of touch controls: what a finger held still does on the
+    /// screens with slots.
+    fn touch_slots_frame(
+        &mut self,
+        lp: &mut crate::game::ClientTurn,
+        event_loop: &dyn EventLoopCtl,
+        now: Instant,
+    ) {
+        let Some(id) = self.client.window.0.as_ref().map(|w| w.id()) else {
+            return;
+        };
+        self.client.touch.pointer.set_hold_presses(
+            self.client.title.0.is_none()
+                && matches!(self.client.screen, Screen::Inventory | Screen::Creative),
+        );
+        for mouse in self.client.touch.pointer.frame_events(now) {
+            self.handle_window_event(lp, event_loop, id, mouse, InputOrigin::User);
+        }
+        self.slot_touch_frame(lp, event_loop, id);
     }
 
     fn touch_keyboard_frame(&mut self, lp: &mut crate::game::ClientTurn) {
@@ -2432,6 +2453,19 @@ mod keyboard_tap_tests {
             branch.contains("self.keyboard_after_tap("),
             "the slot branch of mobile_touch must call keyboard_after_tap before it returns"
         );
+    }
+
+    /// The phone's branch of `touch_frame` returns early: a finger held on a stack splits it only
+    /// if that branch runs the slots' frame too (#786).
+    #[test]
+    fn the_phones_frame_runs_the_held_finger_on_a_slot() {
+        let source = include_str!("mod.rs");
+        let frame = source
+            .find("pub(super) fn touch_frame(")
+            .expect("touch_frame");
+        let branch = &source[frame..];
+        let branch = &branch[..branch.find("return;").expect("the phone's branch returns")];
+        assert!(branch.contains("self.touch_slots_frame("));
     }
 }
 

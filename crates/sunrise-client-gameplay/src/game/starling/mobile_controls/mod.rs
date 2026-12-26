@@ -106,6 +106,7 @@ impl crate::game::ClientGame<'_> {
     /// (#889). A shield, in either hand, never: it goes up by its own button, or by crouching
     /// where it has none (`touch_shield`). A hold raised it too, and the use the hold latched kept
     /// it up over the block the finger then aimed at, which never broke (#943).
+    /// Whether a held finger, not a tap, uses the held item (food, a bow, armor).
     fn mobile_hold_uses_item(&self, lp: &mut crate::game::ClientTurn) -> bool {
         let uses = |s: &sunrise_client::items::ItemStack| {
             !sunrise_client::android_controls::item_uses_on_tap(&s.item)
@@ -113,7 +114,7 @@ impl crate::game::ClientGame<'_> {
                 && self
                     .items()
                     .get(&s.item)
-                    .is_some_and(sunrise_gameplay_common::game::remote::item_has_use)
+                    .is_some_and(super::touch::hold_uses)
         };
         if self.mobile_rocket_boost(lp) || self.held(&lp.common).is_some_and(uses) {
             return true;

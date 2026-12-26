@@ -424,11 +424,7 @@ fn without_final_the_colortex0_copy_encodes_served_light() {
             Some(tonemap),
         );
         let got = frame(&gpu, odd.clone(), LINEAR_FRAME, [4, 4], [4, 4]);
-        assert!(
-            all(&got, [0.0, 0.0, 0.0, 0.5]),
-            "{tonemap:?}: {:?}",
-            got[0]
-        );
+        assert!(all(&got, [0.0, 0.0, 0.0, 0.5]), "{tonemap:?}: {:?}", got[0]);
     }
     // With a render scale the copy filters colortex0 up to the window, from the four texels
     // around each pixel, each weighed above 0: the same light comes out.

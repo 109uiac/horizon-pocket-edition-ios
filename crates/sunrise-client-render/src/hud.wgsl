@@ -168,11 +168,14 @@ const PORTAL_COLORS = array<vec3<f32>, 16>(
 fn portal_sample(rect: vec4<f32>, p: vec4<f32>, flags: u32) -> vec3<f32> {
     let raw = p.xy / p.w;
     let st = select(fract(raw), clamp(raw, vec2(0.0), vec2(1.0)), (flags & 2u) != 0u);
-    let uv = rect.xy + st * rect.zw;
-    if ((flags & 1u) != 0u) {
-        return textureSampleLevel(atlas, linear_sampler, uv, 0.0).rgb;
+    var uv = rect.xy + st * rect.zw;
+    // Starling: OpenGL's shaders take one sampler per texture. Unfiltered, the texel's centre is
+    // sampled: the linear sampler gives that texel alone there.
+    if ((flags & 1u) == 0u) {
+        let size = vec2<f32>(textureDimensions(atlas));
+        uv = (floor(uv * size) + 0.5) / size;
     }
-    return textureSampleLevel(atlas, atlas_sampler, uv, 0.0).rgb;
+    return textureSampleLevel(atlas, linear_sampler, uv, 0.0).rgb;
 }
 fn portal_layer(p: vec4<f32>, layer: f32) -> vec4<f32> {
     let a = radians((layer * layer * 4321.0 + layer * 9.0) * 2.0);

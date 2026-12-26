@@ -105,6 +105,11 @@ fn composed() -> Vec<(&'static str, Vec<&'static str>, String)> {
             vec!["hdr.wgsl", "hdr_light.wgsl"],
             super::hdr::shader(),
         ),
+        (
+            "HUD",
+            vec!["map_tiles.wgsl", "hud.wgsl"],
+            crate::hud::HUD_SHADER.to_owned(),
+        ),
         ("terrain", vec!["terrain.wgsl"], super::terrain_shader()),
         (
             "stars",

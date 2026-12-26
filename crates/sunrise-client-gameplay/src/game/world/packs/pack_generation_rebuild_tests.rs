@@ -82,7 +82,8 @@ fn shader_pack_generation_continues_across_a_renderer_rebuild() {
         CASE,
         &["reuse", "staged", "replace"],
         1,
-        &[("WGPU_BACKEND", "vulkan")],
+        // Starling's renderer is larger: unoptimized, building one passes a test thread's 2 MiB.
+        &[("WGPU_BACKEND", "vulkan"), ("RUST_MIN_STACK", "8388608")],
     ) {
         return;
     }

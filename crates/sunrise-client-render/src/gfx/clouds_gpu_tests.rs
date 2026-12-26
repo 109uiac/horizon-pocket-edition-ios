@@ -175,6 +175,10 @@ fn entity_group(
                 _ => wgpu::BindingResource::TextureView(&view),
             },
         })
+        // The entity shader's map pages follow its own eight (map_pages.rs).
+        .chain(crate::gfx::map_pages::bindings(
+            [&view; crate::hud::MAP_PAGE_COUNT],
+        ))
         .collect();
     device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: None,

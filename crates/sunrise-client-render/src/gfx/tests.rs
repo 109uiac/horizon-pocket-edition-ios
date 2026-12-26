@@ -899,6 +899,9 @@ fn shaders_translate_to_hlsl_for_directx_12_and_glsl_for_opengl() {
                 path,
                 super::entity_shader() + include_str!("../prepared_model.wgsl"),
             ));
+        } else if name == "clouds_gpu_draw.wgsl" {
+            // Appended to entity.wgsl (gfx/clouds_gpu.rs).
+            sources.push((path, super::entity_shader() + &text));
         } else if name == "visbuffer.wgsl" {
             // Appended to terrain.wgsl (gfx/visbuffer.rs).
             sources.push((path, super::terrain_shader() + &text));

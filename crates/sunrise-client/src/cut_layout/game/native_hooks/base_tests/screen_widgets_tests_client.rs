@@ -4611,6 +4611,8 @@ fn press_id_and_mutating_widgets_from_screen_input_hooks_and_lazy_discovery() {
 
             // 4) Programmatic press(id) on a Creative page button must not leak skip_release into
             // a subsequent real slot click/release.
+            // Starling: in one window; Bedrock Inventory's two have the hotbar in the other.
+            game.client.settings.extras.set_bedrock_inventory(false);
             lp.common.pl.creative = true;
             lp.common.pl.carried = None;
             lp.common.pl.inventory[0] = Some(ItemStack::new("minecraft:diamond", 4));

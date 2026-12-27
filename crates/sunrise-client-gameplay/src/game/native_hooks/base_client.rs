@@ -400,14 +400,14 @@ impl crate::game::ClientGame<'_> {
     /// and calls that when the season turns. The dark forest's modifier
     /// still applies to the grass set here; the swamp's noise colours
     /// replace it.
-#[sunrise_mod_api_macros::replaceable] pub(in crate::game) fn native_biome_colors(&self,
-lp: &crate::game::ClientTurn,
-biome: &str,
-colors: &mut BiomeColors,
-) {
-self.fire_biome_colors(lp,
-biome,
-colors);
+    #[sunrise_mod_api_macros::replaceable]
+    pub(in crate::game) fn native_biome_colors(
+        &self,
+        lp: &crate::game::ClientTurn,
+        biome: &str,
+        colors: &mut BiomeColors,
+    ) {
+        self.fire_biome_colors(lp, biome, colors);
     }
     /// Where the mod block entity at `pos` draws, for culling
     /// (NeoForge's `getRenderBoundingBox`): `bounds` is min x, y, z then max
@@ -869,7 +869,11 @@ colors);
     }
     /// Starling: what native mods hand shader packs in this frame (`native_shader_params`), with
     /// values that aren't finite as 0.
-    pub(crate) fn native_shader_params_now(&self, lp: &crate::game::ClientTurn, partial: f32) -> [[f32; 4]; 8] {
+    pub(crate) fn native_shader_params_now(
+        &self,
+        lp: &crate::game::ClientTurn,
+        partial: f32,
+    ) -> [[f32; 4]; 8] {
         let mut params = [[0.0; 4]; 8];
         self.native_shader_params(lp, partial, &mut params);
         sunrise_gameplay_common::game::native_hooks::finite_params(params)

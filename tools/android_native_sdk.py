@@ -218,7 +218,7 @@ def horizon_fixes(ids: list[str], profile: str, ndk: Path, sdkdir: Path, abi: st
     (tools/android_compat/fixes.py) and builds again, a few rounds at most. The build after it is the real one."""
     sys.path.insert(0, str(COMPAT.parent))
     import fixes  # noqa: E402
-    for round_ in range(1, 5):
+    for round_ in range(1, 9):
         built, output = build_apk.build_library(profile, ndk, sdkdir, abi, packages, messages=True, check=check)
         if built:
             return

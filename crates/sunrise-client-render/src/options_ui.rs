@@ -10300,6 +10300,71 @@ mod tests {
         assert_eq!(widgets.iter().find(|w| w.list).unwrap().y, top + 2.0);
     }
 
+    /// Starling: a press looks the page's widgets up in a batch nothing draws. The letters it met
+    /// first there still upload with the frame drawn next.
+    #[test]
+    fn letters_first_met_by_a_press_upload_with_the_next_frame() {
+        use std::io::Write as _;
+        let root = tempfile::tempdir().unwrap();
+        let fonts = root.path().join("assets/minecraft/font");
+        std::fs::create_dir_all(&fonts).unwrap();
+        std::fs::write(
+            fonts.join("default.json"),
+            r#"{"providers":[{"type":"unihex","hex_file":"minecraft:font/unifont.zip"}]}"#,
+        )
+        .unwrap();
+        let mut zip =
+            zip::ZipWriter::new(std::fs::File::create(fonts.join("unifont.zip")).unwrap());
+        zip.start_file("letters.hex", zip::write::SimpleFileOptions::default())
+            .unwrap();
+        zip.write_all(b"5B57:00000008080808080808080000000000\n")
+            .unwrap();
+        zip.finish().unwrap();
+        let atlas = HudAtlas::build(&sunrise_assets::resource_source::ResourceSource::directory(
+            root.path().to_owned(),
+        ))
+        .unwrap();
+        let s = Settings::default();
+        let mut ui = OptionsUi {
+            languages: vec![LanguageInfo {
+                code: "xx".into(),
+                name: "\u{5b57}".into(),
+                region: String::new(),
+                bidirectional: false,
+            }],
+            ..Default::default()
+        };
+        ui.show(Page::Language);
+        let _ = atlas.font.take_patches();
+        ui.collect_page_widgets(&s, &atlas, (480.0, 240.0));
+        assert!(atlas.font.glyph('\u{5b57}').rect.is_some());
+        let mut batch = HudBatch::scratch([480, 240]);
+        batch.text(&atlas, "\u{5b57}", 0.0, 0.0, u32::MAX, true);
+        assert!(!batch.patches.is_empty(), "the letter's pixels were lost");
+    }
+
+    /// Starling: a phone's keyboard sets the whole text; the list drawn next is the new text's.
+    #[test]
+    fn the_phones_keyboard_filters_the_languages_at_once() {
+        let atlas = atlas();
+        let s = Settings::default();
+        let mut ui = OptionsUi {
+            languages: languages(),
+            ..Default::default()
+        };
+        ui.show(Page::Language);
+        ui.language_search.focused = true;
+        let rows = |ui: &mut OptionsUi| {
+            let layout = ui.built_layout(&s, 480.0, 240.0);
+            layout.parts().0.iter().filter(|w| w.list).count()
+        };
+        // The list is at its top already, so no scroll makes the layout again.
+        ui.set_focused_text(&atlas, "language", 8, 8);
+        assert_eq!(rows(&mut ui), 30);
+        ui.set_focused_text(&atlas, "language_29", 11, 11);
+        assert_eq!(rows(&mut ui), 1);
+    }
+
     #[test]
     fn title_shortcuts_initialize_pages_and_return_directly_to_the_title() {
         let mut ui = OptionsUi::default();

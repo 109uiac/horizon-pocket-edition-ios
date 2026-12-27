@@ -87,6 +87,9 @@ impl OptionsUi {
         let ((), collected) = crate::widgets::with_widget_collector(|| {
             self.draw_contents(s, &mut batch, atlas, (-1.0, -1.0));
         });
+        // This batch only finds the widgets. A letter first drawn here (the languages' names once a
+        // tap put the list at its top) stayed blank until the game restarted.
+        atlas.font.return_patches(batch.patches);
         collected
     }
 

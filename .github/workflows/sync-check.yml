@@ -127,15 +127,21 @@ jobs:
           CARGO_PROFILE_DEV_DEBUG: 0
         run: |
           set +e
+          code=0
+          # The formatting and the three clippy runs of ci.yml's lint, each one's failure kept.
           {
-            cargo clippy --workspace --all-targets --keep-going --message-format=short -- -D warnings
-            cargo clippy -p sunrise-client -p sunrise-game -p sunrise-mod-host --all-targets --no-default-features --keep-going --message-format=short -- -D warnings
+            cargo fmt --all -- --check || code=1
+            find crates/sunrise-mod-api/src crates/sunrise-mod-vocab/src -name '*.rs' -print0 | xargs -0 rustfmt --edition 2024 --check --config skip_children=true || code=1
+            find crates/sunrise-gameplay-common/src crates/sunrise-gameplay/src crates/sunrise-client-gameplay/src crates/sunrise-client/src/cut_layout -name '*.rs' -print0 | xargs -0 rustfmt --edition 2024 --config skip_children=true --check || code=1
+            rustfmt --edition 2024 --check crates/sunrise-mod-api-gen/dispatch-tests/src/fixtures/*.rs crates/sunrise-mod-api-gen/dispatch-tests/src/fixtures/*/*.rs || code=1
+            cargo clippy --workspace --all-targets --keep-going --message-format=short -- -D warnings || code=1
+            cargo clippy -p sunrise-client -p sunrise-game -p sunrise-mod-host --all-targets --no-default-features --keep-going --message-format=short -- -D warnings || code=1
+            cargo clippy -p sunrise-client -p sunrise-game -p sunrise-mod-host --all-targets --no-default-features --features sunrise-extras --keep-going --message-format=short -- -D warnings || code=1
           } > clippy.log 2>&1
-          code=$?
           {
             echo "## clippy: exit $code"
             echo '```'
-            grep -E '^[^ ]+: *(error|warning)' clippy.log | sort -u | cut -c1-300 | head -300
+            grep -E '^[^ ]+: *(error|warning)|^Diff in' clippy.log | sort -u | cut -c1-300 | head -300
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           exit $code

@@ -61,6 +61,7 @@ sunrise-narrator = { path = "../sunrise-narrator", optional = true }
 sunrise-mod-package = { path = "../sunrise-mod-package", default-features = false, features = ["index", "runtime-process"] }
 winit = { version = "0.30.13", optional = true }
 glam = { version = "0.30", optional = true }
+getrandom = "0.3"
 png = { version = "0.18", optional = true }
 sha2 = { version = "0.10.9", optional = true }
 # Match shared feature sets across Extras variants so CI builds the second incrementally; verify-static checks this.
@@ -132,7 +133,6 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg",
 horizon-gamecontroller = { path = "../horizon-gamecontroller" }
 # The secrets ios.rs seals with a key the Keychain keeps (accounts.rs), and that key.
 chacha20poly1305 = "0.10"
-getrandom = "0.3"
 
 [target.'cfg(windows)'.dependencies]
 # DirectX 12, where Vulkan has no adapter or device, or by choice (`graphicsApi`, graphics.rs).

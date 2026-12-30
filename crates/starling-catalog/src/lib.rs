@@ -296,7 +296,7 @@ pub fn only_content_mods(ids: impl IntoIterator<Item = String>) {
 }
 
 fn hidden_content_mod(project: &Project) -> bool {
-    project.source == SourceId::Horizon
+    project.source == SourceId::Sunrise
         && project.kind == Kind::Mod
         && !is_native_mod(project)
         && ONLY_CONTENT_MODS
@@ -323,7 +323,7 @@ static PINNED: std::sync::OnceLock<std::collections::HashMap<String, String>> =
 
 /// Starling: the version `project` installs in when it is pinned ([`pin_versions`]).
 pub fn pinned_version(project: &Project) -> Option<&'static str> {
-    if project.source == SourceId::Horizon {
+    if project.source == SourceId::Sunrise {
         PINNED.get()?.get(&project.id).map(String::as_str)
     } else {
         None
@@ -333,7 +333,7 @@ pub fn pinned_version(project: &Project) -> Option<&'static str> {
 /// Whether `project`'s pinned version is gone from the registry or taken down: nothing is offered
 /// in its place, which nobody checked.
 fn pin_unavailable(project: &Project) -> bool {
-    if project.source != SourceId::Horizon {
+    if project.source != SourceId::Sunrise {
         return false;
     }
     let (Some(index), Some(pins)) = (browser::sunrise::known_index(), PINNED.get()) else {

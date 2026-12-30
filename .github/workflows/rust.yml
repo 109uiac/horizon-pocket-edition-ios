@@ -30,9 +30,9 @@ jobs:
           echo "::error::PROBE-IN-BLOCK rc=$rc"
           sed 's/\x1b\[[0-9;]*m//g' build.log > plain.log
           grep -E '^error(\[[0-9]+\])?:' plain.log | head -30 | sed 's/^/::error::/' || true
-          grep -m1 -A15 '^error' plain.log | sed 's/^/::error::/' || true
-          grep -m1 -A15 'panicked at' plain.log | sed 's/^/::error::/' || true
-          grep -m1 -A15 '^error\[' plain.log | sed 's/^/::error::/' || true
+          grep -m3 -A15 '^error' plain.log | sed 's/^/::error::/' || true
+          grep -m3 -A15 'panicked at' plain.log | sed 's/^/::error::/' || true
+          grep -m3 -A15 '^error\[' plain.log | sed 's/^/::error::/' || true
           echo "::error::cargo build failed (exit $rc)"
           exit $rc
         }
@@ -44,8 +44,18 @@ jobs:
           sed 's/\x1b\[[0-9;]*m//g' test.log > plain-test.log
           grep -E '^error(\[[0-9]+\])?:' plain-test.log | head -30 | sed 's/^/::error::/' || true
           grep ' FAILED$' plain-test.log | sed 's/^/::error::/' || true
-          grep -m1 -A15 '^error' plain-test.log | sed 's/^/::error::/' || true
+          grep -m3 -A15 '^error' plain-test.log | sed 's/^/::error::/' || true
           grep -m1 -A12 'panicked at' plain-test.log | sed 's/^/::error::/' || true
           echo "::error::cargo test failed (exit $rc)"
           exit $rc
         }
+    - name: Upload logs
+      if: failure()
+      uses: actions/upload-artifact@v4
+      with:
+        name: compile-logs
+        path: |
+          plain.log
+          plain-test.log
+        if-no-files-found: ignore
+

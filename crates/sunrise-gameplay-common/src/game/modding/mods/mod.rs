@@ -352,7 +352,10 @@ impl ModsState {
                     true
                 })
                 .collect();
-        self.orbital_after_select(game_dir);
+        // TODO(sunrise-sync): pocket called self.orbital_after_select(game_dir) here to
+        // register orbital's embedded content; that hook lives in the gameplay crate
+        // (starling::orbital_support) and gameplay-common cannot call upward.
+        let _ = game_dir;
         self.disabled_served = disabled_served.into();
         self.restart_bound_hosts = self
             .selected

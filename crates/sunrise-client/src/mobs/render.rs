@@ -2045,51 +2045,6 @@ pub fn render_skinned(
         Some(skin),
     );
 }
-/// Carry equipment by the extra torso motion introduced by CEM. The layer
-/// already applies vanilla crouch and flight, so do not apply them twice.
-pub fn back_attachment_base(
-    m: &Mob,
-    alpha: f32,
-    camera: glam::DVec3,
-    data: &ClientMobData,
-) -> glam::Mat4 {
-    use glam::Mat4;
-    let base = base_transform(m, alpha, camera);
-    let (key, _) = body(m);
-    let cem = data
-        .cem
-        .read()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some(layer) = cem.layer_for(cem_key(&key), m) else {
-        return base;
-    };
-    let Some(animation) = &layer.animation else {
-        return base;
-    };
-    let state = anim::state(m, alpha);
-    let mut poses = Poses::new(&layer.model);
-    anim::setup(m, &state, &mut poses, &data.animations);
-    #[cfg(target_os = "ios")]
-    poses.restore_for_cem();
-    let torso = |poses: &Poses| part_matrix(&layer.model, Mat4::IDENTITY, poses, "body", 0.);
-    let Some(before) = torso(&poses) else {
-        return base;
-    };
-    if before.determinant().abs() < 1e-6 {
-        return base;
-    }
-    animation.run(m, &state, &mut poses);
-    let Some(after) = torso(&poses) else {
-        return base;
-    };
-    let delta = after * before.inverse();
-    if delta.is_finite() {
-        base * delta
-    } else {
-        base
-    }
-}
-
 /// `CapeLayer.submit` with `PlayerCapeModel`: the player model's body posed
 /// as the player's, its cape turned by `ModelPart.rotateBy` with the cape's
 /// flap and leans. `root` is the player's root transform (moved out over a
@@ -2510,7 +2465,7 @@ pub fn drawn_textures(
     let body_keys = [&*model_key, cem_key];
     for (i, layer) in all_layers.iter().enumerate() {
         let custom = cem
-            .layer_for(&layer.model, m)
+            .layer(&layer.model)
             .filter(|_| paints_with_jem(&all_layers, i, body_keys));
         push(&mut names, custom, layer.texture.to_string());
     }

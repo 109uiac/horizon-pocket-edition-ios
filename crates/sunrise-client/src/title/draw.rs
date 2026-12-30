@@ -895,9 +895,8 @@ impl Title {
             Mode::Account(screen) => {
                 screen.draw(atlas, batch, &mut self.caret.borrow_mut(), self.started)
             }
-            Mode::Shared(screen) => {
-                screen.draw(atlas, batch, &mut self.caret.borrow_mut(), self.started)
-            }
+            // TODO(sunrise-sync): Mode::Shared (title/shared.rs) is not wired into
+            // Sunrise's title yet; the shared-worlds screen is unreachable for now.
             Mode::Multiplayer(screen) => screen.draw(
                 atlas,
                 batch,

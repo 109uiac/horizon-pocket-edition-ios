@@ -100,7 +100,7 @@ impl Held {
 
 /// The volume a slider at `x`, `w` wide, shows under a cursor at `cx`: in steps of 5 %.
 pub fn volume_at(x: f32, w: f32, cx: f32) -> f32 {
-    let steps = (ui::slider_value(x, w, cx) * 40.0).round();
+    let steps = (ui::slider_value(x, w, cx) * 40.0).round() as f32;
     steps / 40.0 * MAX_VOLUME
 }
 

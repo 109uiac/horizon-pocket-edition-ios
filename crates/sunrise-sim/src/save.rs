@@ -812,10 +812,10 @@ impl Constructed {
         Self { random, uuid }
     }
 }
-pub(crate) fn uuid_tag(u: [i32; 4]) -> Tag {
+pub fn uuid_tag(u: [i32; 4]) -> Tag {
     Tag::IntArray(u.to_vec())
 }
-pub(crate) fn uuid_from_tag(tag: Option<&Tag>) -> Option<[i32; 4]> {
+pub fn uuid_from_tag(tag: Option<&Tag>) -> Option<[i32; 4]> {
     match tag? {
         Tag::IntArray(v) if v.len() == 4 => Some([v[0], v[1], v[2], v[3]]),
         Tag::String(s) => uuid_from_text(&s.to_string_lossy()),

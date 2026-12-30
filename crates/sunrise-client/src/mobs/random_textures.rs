@@ -140,6 +140,7 @@ pub fn choose(
         day_time: Some(seen.day_time),
         weather: Some(from_portable_weather(seen.weather)),
         size: size(m),
+        ..Default::default()
     };
     for (i, name) in names.iter().enumerate() {
         let Some(entry) = textures.get(name) else {

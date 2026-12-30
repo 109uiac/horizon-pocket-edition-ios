@@ -783,6 +783,7 @@ impl Session {
             payloads,
             writer,
             configuring,
+            payload_output: std::sync::OnceLock::new(),
             thread,
             address: address.to_owned(),
             name: name.to_owned(),

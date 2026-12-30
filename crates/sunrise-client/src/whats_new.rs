@@ -638,7 +638,7 @@ pub fn new_mods_intro() -> String {
     format!(
         "Find them in the Catalog, under Older. Install one, then tap Build on the Mods page: a \
          build takes about {} minutes, unless the mod's line says otherwise.",
-        crate::mod_builds::USUAL_MINUTES
+        sunrise_sim::mod_builds::USUAL_MINUTES
     )
 }
 
@@ -647,7 +647,7 @@ pub fn new_mods_intro() -> String {
 /// Catalog gives it: what it does, and the build's time when it needs the whole game built.
 /// `built`: the ids of the mods in this app, which say so instead.
 pub fn new_mods(built: &std::collections::BTreeSet<String>) -> Vec<String> {
-    use crate::mod_builds::{FULL_MINUTES, older, older_catalog};
+    use sunrise_sim::mod_builds::{FULL_MINUTES, older, older_catalog};
     let index: serde_json::Value = serde_json::from_str(&older_catalog()).unwrap_or_default();
     let name_of = |id: &str| -> String {
         index["projects"]
@@ -744,7 +744,7 @@ mod tests {
     #[test]
     fn the_notes_give_the_build_time_the_mods_page_gives() {
         let notes = notes("1.1.2").expect("1.1.2's notes");
-        let said = format!("about {} minutes", crate::mod_builds::USUAL_MINUTES);
+        let said = format!("about {} minutes", sunrise_sim::mod_builds::USUAL_MINUTES);
         assert!(notes.new.iter().any(|line| line.contains(&said)), "{said}");
     }
 
@@ -754,7 +754,7 @@ mod tests {
     #[test]
     fn the_new_mods_list_names_every_mod_the_catalog_gained() {
         use std::collections::BTreeSet;
-        let older = crate::mod_builds::older();
+        let older = sunrise_sim::mod_builds::older();
         // Every older-format mod a build takes has its line, once, and the list no other.
         let said: BTreeSet<&str> = NEW_MODS_1_1_2.iter().map(|(id, _)| *id).collect();
         let taken: BTreeSet<&str> = older.keys().map(String::as_str).collect();
@@ -762,7 +762,7 @@ mod tests {
         assert_eq!(said.len(), NEW_MODS_1_1_2.len(), "each once");
         // The Catalog has each, and each line is short and plain, its full stop the list's.
         let index: serde_json::Value =
-            serde_json::from_str(&crate::mod_builds::older_catalog()).expect("the older catalog");
+            serde_json::from_str(&sunrise_sim::mod_builds::older_catalog()).expect("the older catalog");
         let projects = index["projects"].as_array().expect("projects");
         for (id, does) in NEW_MODS_1_1_2 {
             assert!(projects.iter().any(|p| p["id"] == *id), "{id}");

@@ -20,9 +20,9 @@ class Isolation(unittest.TestCase):
             pins = {'client_sha1': hashlib.sha1(b'client').hexdigest(),
                     'server_sha1': hashlib.sha1(b'server').hexdigest()}
             (src / 'research-lock.json').write_text(json.dumps({'minecraft': pins}))
-            server = src / '26.4-server.jar'
+            server = src / '26.4.1-server.jar'
             server.write_bytes(b'server')
-            (src / '26.4.jar').write_bytes(b'client')
+            (src / '26.4.1.jar').write_bytes(b'client')
             marker = src / '.local/starling264/verified.json'
             with patch.object(runtime, 'stage', return_value=src), patch.object(
                 ios_prepare, 'download_game', return_value=server

@@ -2104,9 +2104,10 @@ fn wrapping_lines(ui: &Ui, face: Face, size: f32, text: &str, max_w: f32) -> Vec
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum ThemePreset {
-    #[default]
     ObsidianViolet,
     CyberCyan,
+    #[default]
+    Cryogenic,
     EmeraldForest,
     CrimsonEmber,
     SolarGold,
@@ -2116,9 +2117,10 @@ pub enum ThemePreset {
 }
 
 impl ThemePreset {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::ObsidianViolet,
         Self::CyberCyan,
+        Self::Cryogenic,
         Self::EmeraldForest,
         Self::CrimsonEmber,
         Self::SolarGold,
@@ -2131,6 +2133,7 @@ impl ThemePreset {
         match self {
             Self::ObsidianViolet => "Obsidian Violet",
             Self::CyberCyan => "Cyber Cyan",
+            Self::Cryogenic => "Cryogenic",
             Self::EmeraldForest => "Emerald Forest",
             Self::CrimsonEmber => "Crimson Ember",
             Self::SolarGold => "Solar Gold",
@@ -2144,6 +2147,7 @@ impl ThemePreset {
         match self {
             Self::ObsidianViolet => "Signature Horizon dark violet",
             Self::CyberCyan => "Deep slate with electric cyan",
+            Self::Cryogenic => "Deep navy glass with ice-cyan glow",
             Self::EmeraldForest => "Woodland moss with emerald mint",
             Self::CrimsonEmber => "Obsidian ruby with warm coral",
             Self::SolarGold => "Dark bronze with radiant amber",
@@ -2161,6 +2165,9 @@ impl ThemePreset {
             ),
             Self::CyberCyan => (
                 0x0C131F, 0x152033, 0x38BDF8, 0x0D1B2E, 0x102942, 0x09101B, false,
+            ),
+            Self::Cryogenic => (
+                0x06101F, 0x0A1A2E, 0x7FD8FF, 0x10233B, 0x0A3D4D, 0x06101F, false,
             ),
             Self::EmeraldForest => (
                 0x0D1714, 0x152620, 0x34D399, 0x0F231C, 0x163329, 0x0A120F, false,
@@ -2302,16 +2309,16 @@ pub struct LauncherThemeConfig {
 impl Default for LauncherThemeConfig {
     fn default() -> Self {
         Self {
-            preset: ThemePreset::ObsidianViolet,
+            preset: ThemePreset::Cryogenic,
             appearance: ThemeAppearance::Dark,
-            background_mode: BackgroundMode::Solid,
-            custom_bg_hex: "#13111C".into(),
-            custom_surface_hex: "#1D192B".into(),
-            custom_accent_hex: "#9A7BFF".into(),
+            background_mode: BackgroundMode::Gradient,
+            custom_bg_hex: "#06101F".into(),
+            custom_surface_hex: "#0A1A2E".into(),
+            custom_accent_hex: "#7FD8FF".into(),
             gradient_direction: GradientDirection::DiagonalDown,
-            gradient_start_hex: "#1A1333".into(),
-            gradient_mid_hex: "#131A2E".into(),
-            gradient_end_hex: "#0D0B14".into(),
+            gradient_start_hex: "#10233B".into(),
+            gradient_mid_hex: "#0A3D4D".into(),
+            gradient_end_hex: "#06101F".into(),
             gradient_mid_pos: 0.50,
             use_three_stops: true,
         }
@@ -2380,6 +2387,7 @@ pub fn lerp_color(c0: u32, c1: u32, t: f32) -> u32 {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ResolvedTheme {
+    pub preset: ThemePreset,
     pub is_light: bool,
     pub is_gradient: bool,
     pub gradient_direction: GradientDirection,
@@ -2421,22 +2429,37 @@ impl LauncherThemeConfig {
         }
         self.gradient_mid_pos = self.gradient_mid_pos.clamp(0.15, 0.85);
         if parse_hex_color(&self.custom_bg_hex).is_none() {
-            self.custom_bg_hex = "#13111C".into();
+            self.custom_bg_hex = "#06101F".into();
         }
         if parse_hex_color(&self.custom_surface_hex).is_none() {
-            self.custom_surface_hex = "#1D192B".into();
+            self.custom_surface_hex = "#0A1A2E".into();
         }
         if parse_hex_color(&self.custom_accent_hex).is_none() {
-            self.custom_accent_hex = "#9A7BFF".into();
+            self.custom_accent_hex = "#7FD8FF".into();
         }
         if parse_hex_color(&self.gradient_start_hex).is_none() {
-            self.gradient_start_hex = "#1A1333".into();
+            self.gradient_start_hex = "#10233B".into();
         }
         if parse_hex_color(&self.gradient_mid_hex).is_none() {
-            self.gradient_mid_hex = "#131A2E".into();
+            self.gradient_mid_hex = "#0A3D4D".into();
         }
         if parse_hex_color(&self.gradient_end_hex).is_none() {
-            self.gradient_end_hex = "#0D0B14".into();
+            self.gradient_end_hex = "#06101F".into();
+        }
+    }
+
+    /// One-time move of untouched violet defaults to the Cryogenic default:
+    /// a preset the player chose, or colors they edited, never match the
+    /// untouched defaults `apply_preset` would have written, so only
+    /// installs that never made theme their own move.
+    pub fn adopt_cryogenic_default(&mut self) {
+        if self.preset == ThemePreset::ObsidianViolet
+            && self.custom_bg_hex == "#13111C"
+            && self.custom_surface_hex == "#1D192B"
+            && self.custom_accent_hex == "#9A7BFF"
+        {
+            self.apply_preset(ThemePreset::Cryogenic);
+            self.background_mode = BackgroundMode::Gradient;
         }
     }
 
@@ -2526,8 +2549,11 @@ impl LauncherThemeConfig {
             (gs_rgb, gm_rgb, ge_rgb)
         };
 
+        let cryo = self.preset == ThemePreset::Cryogenic && !is_light;
         let sidebar_rgb = if is_light {
             blend_rgb(bg_rgb, accent_rgb, 0.07)
+        } else if cryo {
+            blend_rgb(bg_rgb, 0x040B16, 0.35)
         } else {
             blend_rgb(bg_rgb, 0x07060C, 0.35)
         };
@@ -2561,13 +2587,27 @@ impl LauncherThemeConfig {
         } else {
             blend_rgb(surf_rgb, 0xFFFFFF, 0.28)
         };
-        let on_accent_rgb = if rgb_luminance(accent_rgb) > 0.48 {
+        let on_accent_rgb = if cryo {
+            0x002A3D
+        } else if rgb_luminance(accent_rgb) > 0.48 {
             0x140E26
         } else {
             0xFFFFFF
         };
-        let text_primary_rgb = if is_light { 0x1A1626 } else { 0xF5F2FC };
-        let text_muted_rgb = if is_light { 0x5E5675 } else { 0xA39BBF };
+        let text_primary_rgb = if cryo {
+            0xE3F4FF
+        } else if is_light {
+            0x1A1626
+        } else {
+            0xF5F2FC
+        };
+        let text_muted_rgb = if cryo {
+            0xA9C3DB
+        } else if is_light {
+            0x5E5675
+        } else {
+            0xA39BBF
+        };
 
         // Solid fallback even if gradient mode is active
         let solid_fallback_rgb = if self.background_mode == BackgroundMode::Gradient {
@@ -2577,6 +2617,7 @@ impl LauncherThemeConfig {
         };
 
         ResolvedTheme {
+            preset: self.preset,
             is_light,
             is_gradient: self.background_mode == BackgroundMode::Gradient,
             gradient_direction: self.gradient_direction,
@@ -2862,7 +2903,7 @@ mod tests {
             ..Default::default()
         };
         cfg.sanitize();
-        assert_eq!(cfg.custom_bg_hex, "#13111C");
+        assert_eq!(cfg.custom_bg_hex, "#06101F");
         assert_eq!(cfg.gradient_mid_pos, 0.85);
 
         cfg.apply_preset(ThemePreset::DaylightFrost);

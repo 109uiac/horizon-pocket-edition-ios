@@ -1414,8 +1414,8 @@ impl Streaming {
         let Some((origin, forward)) = self.view else {
             return (0, 0);
         };
-        let dx = f32::from(x * 16 + 8) - origin[0];
-        let dz = f32::from(z * 16 + 8) - origin[1];
+        let dx = (x * 16 + 8) as f32 - origin[0];
+        let dz = (z * 16 + 8) as f32 - origin[1];
         let dist2 = dx * dx + dz * dz;
         if dist2 <= 48.0 * 48.0 {
             return (0, 0);

@@ -88,6 +88,11 @@ impl RendererMode {
 #[serde(default)]
 pub struct Config {
     pub profile: u32,
+    /// The game version picked in the launcher's version menu. This build's engine
+    /// is 26.3; 26.4.1 is the separate experimental engine (tools/experimental264),
+    /// recorded here as the player's choice alongside 26.3.
+    #[serde(default = "default_game_version")]
+    pub game_version: String,
     #[serde(default)]
     pub desktop_shell: bool,
     pub client_mode: bool,
@@ -172,6 +177,10 @@ impl OnboardingState {
     }
 }
 
+fn default_game_version() -> String {
+    "26.3".to_string()
+}
+
 fn default_true() -> bool {
     true
 }
@@ -235,7 +244,7 @@ impl Config {
         let mut next = self.alternate_style.take().unwrap_or_else(|| {
             use crate::ha_launcher::client::ui_theme::{LauncherThemeConfig, ThemePreset};
             let mut theme = LauncherThemeConfig::default();
-            theme.apply_preset(ThemePreset::CyberCyan);
+            theme.apply_preset(ThemePreset::Cryogenic);
             ClientStyle {
                 theme,
                 desktop: true,
@@ -313,6 +322,10 @@ impl Config {
         config.device.migrate_missing(&value, &legacy);
         config.name = truncate_player_name(&config.name);
         config.theme.sanitize();
+        config.theme.adopt_cryogenic_default();
+        if config.game_version.is_empty() {
+            config.game_version = default_game_version();
+        }
         crate::ha_launcher::client::ui_theme::set_active_theme(config.theme.resolve());
         crate::ha_launcher::client::ui_theme::motion::set_reduced_motion(
             config.disable_launcher_animations
@@ -2920,7 +2933,7 @@ mod client_style_tests {
         let mut c = Config::default();
         c.theme.apply_preset(ThemePreset::SolarGold);
         c.switch_client();
-        assert!(c.client_mode && c.desktop_shell && c.theme.preset == ThemePreset::CyberCyan);
+        assert!(c.client_mode && c.desktop_shell && c.theme.preset == ThemePreset::Cryogenic);
         c.theme.apply_preset(ThemePreset::CrimsonEmber);
         c.ui_scale_percent = 90;
         c.disable_launcher_animations = true;

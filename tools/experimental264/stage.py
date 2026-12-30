@@ -1,11 +1,11 @@
-"""Stage a pinned, isolated 26.4 Rust engine. Never modify the shipping workspace."""
+"""Stage a pinned, isolated 26.4.1 Rust engine. Never modify the shipping workspace."""
 import json
 from pathlib import Path
 import shutil
 import subprocess
 import tempfile
 
-REV = '9d0612e713645c0a356d58549328d73188e1ace4'
+REV = 'c79112827764d3f24d0cad6f8c599ddd94981b5c'
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 
@@ -26,7 +26,7 @@ def stage():
                     raise RuntimeError('Engine extraction failed')
             Path(tmp).rename(dest)
     pins = json.loads((dest / 'research-lock.json').read_text())['minecraft']
-    if (pins['version'], pins['manifest_sha1']) != ('26.4', 'f28593f100192e4ff35c66734d29aad86fc7afd8'):
+    if (pins['version'], pins['manifest_sha1']) != ('26.4.1', '2e78ccd27d8b41f8450ba452a9d47689ee544578'):
         raise ValueError('Wrong release in candidate')
     examples = dest / 'crates/horizon-world/examples'
     shutil.copyfile(HERE / 'starling264.rs', examples / 'starling264.rs')

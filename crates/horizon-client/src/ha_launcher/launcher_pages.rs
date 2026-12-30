@@ -262,7 +262,7 @@ fn my3_nav_active() -> u32 {
 fn my3_accent() -> u32 {
     let theme = crate::ha_launcher::client::ui_theme::active_theme();
     #[cfg(target_os = "ios")]
-    if let Some(colors) = live_colors(theme.is_light) {
+    if theme.preset != crate::ha_launcher::client::ui_theme::ThemePreset::Cryogenic && let Some(colors) = live_colors(theme.is_light) {
         return colors.0;
     }
     theme.accent
@@ -271,7 +271,7 @@ fn my3_accent() -> u32 {
 fn my3_accent_soft() -> u32 {
     let theme = crate::ha_launcher::client::ui_theme::active_theme();
     #[cfg(target_os = "ios")]
-    if let Some(colors) = live_colors(theme.is_light) {
+    if theme.preset != crate::ha_launcher::client::ui_theme::ThemePreset::Cryogenic && let Some(colors) = live_colors(theme.is_light) {
         return color::with_alpha(colors.0, 0.22);
     }
     theme.accent_soft
@@ -280,7 +280,7 @@ fn my3_accent_soft() -> u32 {
 fn my3_on_accent() -> u32 {
     let theme = crate::ha_launcher::client::ui_theme::active_theme();
     #[cfg(target_os = "ios")]
-    if let Some(colors) = live_colors(theme.is_light) {
+    if theme.preset != crate::ha_launcher::client::ui_theme::ThemePreset::Cryogenic && let Some(colors) = live_colors(theme.is_light) {
         return colors.1;
     }
     theme.on_accent
@@ -516,6 +516,7 @@ pub(super) enum Action {
     SettingsCat(SettingsCategory),
     Play,
     Versions,
+    SelectGameVersion(&'static str),
     ChooseSetupDestination(bool),
     PauseInstall,
     CancelInstall,
@@ -785,6 +786,19 @@ pub(super) fn button_rounded(
     radius: f32,
 ) {
     let [x, y, w, h] = rect;
+    // Press pop (the switch's easing, on the button just tapped): it lands
+    // slightly inset and settles back over the pop span.
+    let press = BUTTON_PRESS.with(|p| match p.get() {
+        Some((a, t)) if a == action => horizon_theme::QUICK.ease(t),
+        _ => 1.,
+    });
+    let inset = (1. - press) * 1.5;
+    let (x, y, w, h) = (
+        x + inset,
+        y + inset,
+        (w - 2. * inset).max(1.),
+        (h - 2. * inset).max(1.),
+    );
     ui.rounded(
         x,
         y,
@@ -852,6 +866,7 @@ pub(super) fn button_rounded(
 // Only animate the switch the user pressed, not the initial load or a profile change.
 thread_local! {
     static SWITCH_PRESS: std::cell::Cell<Option<(Action, f32)>> = const { std::cell::Cell::new(None) };
+    static BUTTON_PRESS: std::cell::Cell<Option<(Action, f32)>> = const { std::cell::Cell::new(None) };
 }
 
 fn toggle(
@@ -1277,7 +1292,7 @@ fn draw_my3_progress_view(
         subtitle_right,
     );
 
-    // Thick Material You 3 rounded progress bar (#9A7BFF on #2B2937) with animated shimmer.
+    // Thick Material You 3 rounded progress bar (#7FD8FF on #0A1A2E) with animated shimmer.
     let bar_y = center_y + 2.0;
     let bar_h = 12.0;
     ui.rounded(content_x, bar_y, content_w, bar_h, 6.0, my3_track());
@@ -1537,6 +1552,17 @@ impl Launcher {
         let desktop = self.catalog.config.desktop_shell;
         let glass = desktop && !self.catalog.config.client_mode && w >= 520. && h >= 300.;
         SWITCH_PRESS.with(|press| {
+            let active = self.feedback.filter(|(_, start)| {
+                glass && !desktop_home::still() && start.elapsed() < PC_POP.duration()
+            });
+            press.set(active.map(|(action, start)| {
+                (
+                    action,
+                    (start.elapsed().as_secs_f32() / PC_POP.secs()).min(1.),
+                )
+            }));
+        });
+        BUTTON_PRESS.with(|press| {
             let active = self.feedback.filter(|(_, start)| {
                 glass && !desktop_home::still() && start.elapsed() < PC_POP.duration()
             });
@@ -2050,11 +2076,16 @@ impl Launcher {
                 }
                 if version_w > 0. && !is_launching {
                     let x = content_x + play_w + 12.;
+                    let picked = if self.catalog.config.game_version.is_empty() {
+                        "26.3"
+                    } else {
+                        self.catalog.config.game_version.as_str()
+                    };
                     button(
                         &mut ui,
                         &mut self.targets,
                         [x, btn_y, version_w, 46.],
-                        "26.3 v",
+                        &format!("{} v", picked),
                         Action::Versions,
                         false,
                     );
@@ -2067,19 +2098,16 @@ impl Launcher {
                             &mut self.targets,
                             [x + 4., btn_y - 92., w - 8., 39.],
                             "26.3",
-                            Action::Versions,
-                            true,
+                            Action::SelectGameVersion("26.3"),
+                            picked == "26.3",
                         );
-                        ui.centered_fit(
-                            Face::SemiBold,
-                            13.,
-                            [x, btn_y - 51., w, 40.],
-                            my3_text(),
-                            if vi {
-                                "26.4 · Chưa hỗ trợ"
-                            } else {
-                                "26.4 · Not supported"
-                            },
+                        button(
+                            &mut ui,
+                            &mut self.targets,
+                            [x + 4., btn_y - 51., w - 8., 39.],
+                            "26.4.1",
+                            Action::SelectGameVersion("26.4.1"),
+                            picked == "26.4.1",
                         );
                     }
                 }
@@ -5412,9 +5440,10 @@ impl Launcher {
                             SettingControl::Button(
                                 "Next ›",
                                 Action::SelectThemePreset(match c.theme.preset {
+                                    ThemePreset::Cryogenic => ThemePreset::CyberCyan,
                                     ThemePreset::CyberCyan => ThemePreset::EmeraldForest,
                                     ThemePreset::EmeraldForest => ThemePreset::SakuraRose,
-                                    _ => ThemePreset::CyberCyan,
+                                    _ => ThemePreset::Cryogenic,
                                 }),
                                 false,
                             ),
@@ -5909,7 +5938,7 @@ impl Launcher {
                         40.0,
                         "ACCENT HEX",
                         &theme_cfg.custom_accent_hex,
-                        "#9A7BFF",
+                        "#7FD8FF",
                         self.catalog.editing == Some("theme_accent"),
                     );
                     if let Some(c) = ui.clip_rect(hex_btn_r) {
@@ -5969,7 +5998,7 @@ impl Launcher {
                         40.0,
                         "BG HEX",
                         &theme_cfg.custom_bg_hex,
-                        "#13111C",
+                        "#06101F",
                         self.catalog.editing == Some("theme_bg"),
                     );
                     if let Some(c) = ui.clip_rect(bg_hex_r) {
@@ -8268,6 +8297,11 @@ impl Launcher {
                 self.catalog.browse(&self.home);
             }
             Some(Action::Versions) => self.anim.versions_open ^= true,
+            Some(Action::SelectGameVersion(version)) => {
+                self.catalog.config.game_version = version.to_string();
+                self.anim.versions_open = false;
+                self.catalog.config.save(&self.home)?;
+            }
             Some(Action::Play) => self.action(events)?,
             Some(Action::ChooseSetupDestination(directly)) => {
                 self.setup_destination_open = false;

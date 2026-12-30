@@ -4,7 +4,7 @@
 //! shows them at once while it asks again; Skin Customization's Ely.by Skins turns it off
 //! (`elyby:off` in sunrise-player.txt).
 use crate::{offline_name, skins::Textures};
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, PoisonError};

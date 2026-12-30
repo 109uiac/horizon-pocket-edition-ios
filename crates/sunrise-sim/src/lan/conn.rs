@@ -2164,16 +2164,8 @@ fn login_and_configure(
         c.ask_viewed_levels().map_err(e)?;
         c.ask_menu_extra_rev().map_err(e)?;
     }
-    // And that this world carries voice chat (a shared world's host; lan::voice).
-    if brand == "horizon" && shared.voice.on() {
-        send(
-            c,
-            cfg::Clientbound::CustomPayload(cfg::CustomPayload {
-                channel: horizon_voice::wire::CHANNEL.into(),
-                data: super::voice::offer(),
-            }),
-        )?;
-    }
+    // TODO(sunrise-sync): lan voice hosting (horizon-voice) is not ported yet;
+    // Sunrise's conn.rs has no voice offer here.
     // And how far it samples far terrain for it (crate::lod_net).
     if brand == "sunrise" && shared.config.lod_distance > 0 {
         send(
@@ -2941,12 +2933,7 @@ fn play(
         .as_ref()
         .is_some_and(|p| p.required);
     // Sunrise clients are registered with `lan::voice` for the life of the connection.
-    let voice = parts.brand == "horizon";
-    if voice {
-        shared
-            .voice
-            .enter(conn, parts.uuid, &parts.name, sender.clone());
-    }
+    let voice = false; // TODO(sunrise-sync): lan voice hosting not ported yet
     // One output for this physical connection: every delivery clones the `Arc`.
     let payload_endpoint = crate::raw_payloads::Endpoint::shared_server(Arc::new(sender.clone()));
     let session = PlayConn {
@@ -3268,12 +3255,7 @@ impl io_pool::Session for PlayConn {
             ) if sequence < 0 => Verdict::Go,
             // Voice chat goes from this thread straight to the others' connections, not
             // through the game's tick (lan::voice).
-            Ok(play::Serverbound::CustomPayload(p))
-                if self.voice && p.channel == horizon_voice::wire::CHANNEL =>
-            {
-                self.shared.voice.handle(self.conn, &p.data);
-                Verdict::Go
-            }
+
             Ok(play::Serverbound::ResourcePack(r))
                 if r.action == PACK_DECLINED && self.required_pack =>
             {

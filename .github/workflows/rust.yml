@@ -29,7 +29,7 @@ jobs:
           rc=$?
           echo "::error::PROBE-IN-BLOCK rc=$rc"
           sed 's/\x1b\[[0-9;]*m//g' build.log > plain.log
-          awk '/^error(\[[0-9]+\])?:/ || /^ +--> / || /panicked at/ { gsub(/%/, "%25"); sub(/\r$/, ""); out = out $0 "%0A" } END { print "::error::BUILD-ERRORS " substr(out, 1, 60000) }' plain.log || true
+          awk '/^error/ || /^ +--> / || /^ *\|/ || /^ +=/ || /panicked at/ { gsub(/%/, "%25"); sub(/\r$/, ""); out = out $0 "%0A" } END { print "::error::BUILD-ERRORS " substr(out, 1, 60000) }' plain.log || true
           echo "::error::cargo build failed (exit $rc)"
           exit $rc
         }
@@ -43,7 +43,7 @@ jobs:
           grep ' FAILED$' plain-test.log | sed 's/^/::error::/' || true
           grep -m3 -A15 '^error' plain-test.log | sed 's/^/::error::/' || true
           grep -m1 -A12 'panicked at' plain-test.log | sed 's/^/::error::/' || true
-          awk '/^error(\[[0-9]+\])?:/ || /^ +--> / || /panicked at/ || / FAILED$/ { gsub(/%/, "%25"); sub(/\r$/, ""); out = out $0 "%0A" } END { print "::error::TEST-ERRORS " substr(out, 1, 60000) }' plain-test.log || true
+          awk '/^error/ || /^ +--> / || /^ *\|/ || /^ +=/ || /panicked at/ || / FAILED$/ { gsub(/%/, "%25"); sub(/\r$/, ""); out = out $0 "%0A" } END { print "::error::TEST-ERRORS " substr(out, 1, 60000) }' plain-test.log || true
           echo "::error::cargo test failed (exit $rc)"
           exit $rc
         }

@@ -1167,6 +1167,13 @@ fn stream_source() -> Option<Arc<dyn StreamSource>> {
         .clone()
 }
 
+/// The one stream source, when there is one (`set_stream_source`).
+static STREAM_SOURCE: std::sync::RwLock<Option<Arc<dyn StreamSource>>> =
+    std::sync::RwLock::new(None);
+/// How many times the output asked for sound, ever: an output that stopped asking (the
+/// system took it away and never gave it back) stands still (`output_callback_count`).
+static CALLBACKS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
 /// How many times the output has asked for sound since the game started.
 pub fn output_callback_count() -> u64 {
     CALLBACKS.load(std::sync::atomic::Ordering::Relaxed)

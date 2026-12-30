@@ -37,6 +37,9 @@ pub mod foreign;
 pub use custom::CustomButton;
 pub use editor::{Editor, EditorDragKind, PickerStep};
 pub mod layout;
+pub mod pocket;
+pub mod wide_hits;
+mod single;
 pub use layout::{
     Control, ControlStyle, JoystickMoveArea, JoystickStyle, Mode, Placement, PresetMeta, Settings,
 };

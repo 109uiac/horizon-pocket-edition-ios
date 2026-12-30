@@ -228,7 +228,7 @@ fn edition_mods() -> BTreeSet<String> {
 /// installing the next release over it (game/starling/update_offer.rs): a release has no catalog
 /// mods.
 pub(super) fn official_build() -> bool {
-    REPO == sunrise_client::ios_releases::REPOSITORY && built_catalog_mods().is_empty()
+    REPO == sunrise_sim::ios_releases::REPOSITORY && built_catalog_mods().is_empty()
 }
 
 /// The mods in the `horizon-native-mods` folder that are turned on and a build takes, by id with
@@ -750,7 +750,7 @@ impl ClientGame<'_> {
     fn build_tag(&self) -> Option<String> {
         let (version, _) = crate::android::app_version()?;
         Some(mod_builds::tag(
-            sunrise_client::ios_releases::EDITION,
+            sunrise_sim::ios_releases::EDITION,
             &version,
         ))
     }
@@ -791,7 +791,7 @@ impl ClientGame<'_> {
         let state = shared(&self.client.native_builds);
         let pending = state.pending.clone();
         let mut game = NativeGame::default();
-        let name = sunrise_client::ios_releases::EDITION.name();
+        let name = sunrise_sim::ios_releases::EDITION.name();
         let version = crate::android::app_version().map_or_else(String::new, |(v, _)| v);
         // Mods by the names the list below gives them.
         let title_of = |id: &String| {
@@ -1198,7 +1198,7 @@ impl ClientGame<'_> {
                 .map(|(id, version)| mod_builds::named(id, version))
                 .collect();
             let this = crate::android::app_version().map(|(version, _)| {
-                mod_builds::tag(sunrise_client::ios_releases::EDITION, &version)
+                mod_builds::tag(sunrise_sim::ios_releases::EDITION, &version)
             });
             if pending
                 .as_ref()

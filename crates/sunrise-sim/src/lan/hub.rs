@@ -4510,10 +4510,10 @@ impl Hub {
     /// Set a guest's flying speed and tell it (`Abilities.setFlyingSpeed`, then
     /// `onUpdateAbilities`).
     pub fn set_flying_speed(&mut self, conn: u32, speed: f32) {
-        self.update_guest(conn, |g| {
-            g.abilities.flying_speed = speed;
-            g.send(&g.abilities_packet());
-        });
+        // TODO(sunrise-sync): abilities live in the player records now
+        // (abilities_packet_of needs them); rewire this pocket setter
+        // when the guest setters are ported.
+        let _ = (conn, speed);
     }
 
     /// Set a guest's game mode and tell everyone (ServerPlayer.setGameMode).

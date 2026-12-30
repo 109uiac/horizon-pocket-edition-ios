@@ -219,7 +219,14 @@ fn glass(ui: &mut Ui, [x, y, w, h]: [f32; 4], radius: f32) {
     if sheen_w > 0. {
         ui.rounded(x + radius, y + 1., sheen_w, 5., 2., hex(0xb6f0f5, 22));
     }
-    ui.border(x - 1., y - 1., w + 2., h + 2., radius + 1., hex(0x7fd8ff, 36));
+    ui.border(
+        x - 1.,
+        y - 1.,
+        w + 2.,
+        h + 2.,
+        radius + 1.,
+        hex(0x7fd8ff, 36),
+    );
     ui.border(x, y, w, h, radius, EDGE);
 }
 
@@ -408,7 +415,13 @@ pub(super) fn draw(
     );
     ui.border(x - 1., row - 1., pw + 2., size + 2., 9., hex(0x7fd8ff, 90));
     ui.border(x, row, pw, size, 8., hex(0xb6f0f5, 150));
-    ui.icon(Icon::Play, x + 12., row + size / 2. - 8., 16., hex(0x002a3d, 255));
+    ui.icon(
+        Icon::Play,
+        x + 12.,
+        row + size / 2. - 8.,
+        16.,
+        hex(0x002a3d, 255),
+    );
     ui.centered_fit(
         Face::SemiBold,
         15.,

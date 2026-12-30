@@ -262,7 +262,9 @@ fn my3_nav_active() -> u32 {
 fn my3_accent() -> u32 {
     let theme = crate::ha_launcher::client::ui_theme::active_theme();
     #[cfg(target_os = "ios")]
-    if theme.preset != crate::ha_launcher::client::ui_theme::ThemePreset::Cryogenic && let Some(colors) = live_colors(theme.is_light) {
+    if theme.preset != crate::ha_launcher::client::ui_theme::ThemePreset::Cryogenic
+        && let Some(colors) = live_colors(theme.is_light)
+    {
         return colors.0;
     }
     theme.accent
@@ -271,7 +273,9 @@ fn my3_accent() -> u32 {
 fn my3_accent_soft() -> u32 {
     let theme = crate::ha_launcher::client::ui_theme::active_theme();
     #[cfg(target_os = "ios")]
-    if theme.preset != crate::ha_launcher::client::ui_theme::ThemePreset::Cryogenic && let Some(colors) = live_colors(theme.is_light) {
+    if theme.preset != crate::ha_launcher::client::ui_theme::ThemePreset::Cryogenic
+        && let Some(colors) = live_colors(theme.is_light)
+    {
         return color::with_alpha(colors.0, 0.22);
     }
     theme.accent_soft
@@ -280,7 +284,9 @@ fn my3_accent_soft() -> u32 {
 fn my3_on_accent() -> u32 {
     let theme = crate::ha_launcher::client::ui_theme::active_theme();
     #[cfg(target_os = "ios")]
-    if theme.preset != crate::ha_launcher::client::ui_theme::ThemePreset::Cryogenic && let Some(colors) = live_colors(theme.is_light) {
+    if theme.preset != crate::ha_launcher::client::ui_theme::ThemePreset::Cryogenic
+        && let Some(colors) = live_colors(theme.is_light)
+    {
         return colors.1;
     }
     theme.on_accent

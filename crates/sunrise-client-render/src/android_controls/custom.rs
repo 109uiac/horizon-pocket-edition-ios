@@ -364,7 +364,7 @@ impl TouchControls {
             // also compute camera look delta for this finger!
             let passthrough = !self.in_menu
                 && self
-                    .swiped
+                    .fingers
                     .get(&id)
                     .is_some_and(|(r, _)| matches!(r, Role::Look { .. }));
             // A finger that slides off its button onto another swipeable one lets go of the first

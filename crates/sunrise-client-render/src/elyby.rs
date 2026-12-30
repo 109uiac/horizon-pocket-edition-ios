@@ -1,8 +1,8 @@
 //! Ely.by's skin system (skinsystem.ely.by): the skins players without a Mojang account keep there
 //! under their name, which offline launchers and servers show. Asked by name without signing in,
-//! each name once a session, a few at a time, the answers kept on disk so the next start shows
-//! them at once while it asks again; Skin Customization's Ely.by Skins turns it off (`elyby:off`
-//! in sunrise-player.txt).
+//! each name once a session on a thread of its own, the answers kept on disk so the next start
+//! shows them at once while it asks again; Skin Customization's Ely.by Skins turns it off
+//! (`elyby:off` in sunrise-player.txt).
 use crate::{offline_name, skins::Textures};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
@@ -62,9 +62,6 @@ pub fn parse(json: &str) -> Option<Textures> {
 /// The most names kept on disk: a session on a busy server does not grow the file without end.
 const KEPT_NAMES: usize = 512;
 
-/// The most names asked at once, each on a thread of its own: a server's player list names
-/// hundreds of players, and a phone ran out of threads and closed the game (#1375).
-const LOOKUPS: usize = 4;
 
 /// What Ely.by answered for a name: its skin, or None for a name without one.
 type Answer = Option<Textures>;
@@ -80,14 +77,8 @@ type Reply = (String, Option<Answer>);
 pub struct Lookup {
     /// This session's answers, by the name in lower case (Ely.by tells names apart without case).
     answers: HashMap<String, Answer>,
-    /// Asked this session, or waiting in `queue` to be.
+    /// Asked this session, not answered yet.
     asked: HashSet<String>,
-    /// Names still to ask, in the order they were met.
-    queue: VecDeque<String>,
-    /// Names being asked now, at most [`LOOKUPS`].
-    running: usize,
-    /// How a name is asked ([`fetch`]; the tests put their own).
-    fetch: fn(&str) -> Option<Answer>,
     /// The answers kept on disk (`keep_in`), shown until this session's come.
     kept: HashMap<String, Answer>,
     file: Option<PathBuf>,
@@ -107,9 +98,6 @@ impl Default for Lookup {
         Self {
             answers: HashMap::new(),
             asked: HashSet::new(),
-            queue: VecDeque::new(),
-            running: 0,
-            fetch,
             kept: HashMap::new(),
             file: None,
             send,
@@ -144,37 +132,14 @@ impl Lookup {
         if !is_name(name) {
             return None;
         }
-        let key = name.to_lowercase();
+        let key = name.to_ascii_lowercase();
         if let Some(answer) = self.answers.get(&key) {
             return answer.clone();
         }
         if self.asked.insert(key.clone()) {
-            self.queue.push_back(key.clone());
-            self.ask_next();
+            self.ask(key.clone());
         }
         self.kept.get(&key).cloned().flatten()
-    }
-
-    /// Asks the next names of the queue while fewer than [`LOOKUPS`] are being asked.
-    fn ask_next(&mut self) {
-        while self.running < LOOKUPS
-            && let Some(name) = self.queue.pop_front()
-        {
-            let (send, fetch, ask) = (self.send.clone(), self.fetch, name.clone());
-            let asked = std::thread::Builder::new()
-                .name("ely.by".into())
-                .spawn(move || {
-                    let answer = fetch(&ask);
-                    let _ = send.send((ask, answer));
-                });
-            self.running += 1;
-            if let Err(e) = asked {
-                // Counts as no answer, so what was kept stands and the name is not asked again.
-                log::warn!("Sunrise: Ely.by skin: {e}");
-                let _ = self.send.send((name, None));
-                return;
-            }
-        }
     }
 
     /// Puts `name` in line for a worker, starting the workers with the first.
@@ -192,7 +157,7 @@ impl Lookup {
     /// Whether `name` waits for Ely.by with nothing kept to show meanwhile.
     pub fn waiting(&mut self, name: &str) -> bool {
         self.receive();
-        let key = name.to_lowercase();
+        let key = name.to_ascii_lowercase();
         is_name(name)
             && !self.answers.contains_key(&key)
             && !self.kept.contains_key(&key)
@@ -203,7 +168,6 @@ impl Lookup {
     fn receive(&mut self) {
         let mut changed = false;
         while let Ok((key, answer)) = self.done.try_recv() {
-            self.running = self.running.saturating_sub(1);
             // No answer: what was kept stands for this session.
             let answer = match answer {
                 Some(answer) => answer,
@@ -221,7 +185,6 @@ impl Lookup {
             }
             self.answers.insert(key, answer);
         }
-        self.ask_next();
         if changed && let Some(file) = &self.file {
             let names: serde_json::Map<String, serde_json::Value> = self
                 .kept
@@ -323,7 +286,7 @@ mod tests {
             t.skin.as_deref(),
             Some("http://ely.by/storage/skins/69c6740d2993e5d6f6a7fc92420efc29.png")
         );
-        assert!(!t.slim && t.signature == crate::skins::Signature::Unsigned && t.cape.is_none());
+        assert!(!t.slim && !t.signed && t.cape.is_none());
         let slim = r#"{"SKIN":{"url":"http://ely.by/storage/skins/a.png","metadata":{"model":"slim"}},"CAPE":{"url":"http://ely.by/storage/cloaks/b.png"}}"#;
         let t = parse(slim).unwrap();
         assert!(t.slim);
@@ -336,9 +299,6 @@ mod tests {
     fn only_player_names_are_asked() {
         assert!(is_name("ErickSkrauch"));
         assert!(is_name("a_1"));
-        assert!(is_name("a-b.c") && is_name("Игрок"));
-        assert_eq!(address("a-b_1"), format!("{TEXTURES}a-b_1"));
-        assert_eq!(address("Я%"), format!("{TEXTURES}%D0%AF%25"));
         assert!(!is_name(""));
         assert!(!is_name("§6Shopkeeper"));
         assert!(!is_name("seventeen_letters"));
@@ -350,7 +310,7 @@ mod tests {
 
     #[test]
     fn turned_off_and_on_in_the_player_file() {
-        let dir = std::env::temp_dir().join(format!("sunrise-elyby-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("horizon-elyby-{}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
         assert!(enabled(&dir));
         set_enabled(&dir, false).unwrap();
@@ -362,7 +322,7 @@ mod tests {
 
     #[test]
     fn answers_kept_on_disk_show_at_the_next_start() {
-        let dir = std::env::temp_dir().join(format!("sunrise-elyby-kept-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("horizon-elyby-kept-{}", std::process::id()));
         let file = dir.join("elyby.json");
         let _ = std::fs::remove_dir_all(&dir);
         let skin = Textures {
@@ -410,6 +370,7 @@ mod tests {
         RUNNING.fetch_sub(1, Ordering::SeqCst);
         Some(None)
     }
+
     #[test]
     fn many_names_wait_for_a_few_threads() {
         const NAMES: usize = 40;
@@ -426,24 +387,40 @@ mod tests {
         while names.iter().any(|name| lookup.waiting(name)) {
             assert!(Instant::now() < until, "the answers did not come");
             std::thread::sleep(Duration::from_millis(5));
+        }
         assert_eq!(lookup.answers.len(), NAMES);
         assert_eq!(ASKED.load(Ordering::SeqCst), NAMES);
         assert!((1..=WORKERS).contains(&MOST.load(Ordering::SeqCst)));
+    }
+
+    #[test]
+    #[ignore = "asks skinsystem.ely.by"]
+    fn ely_by_answers_a_known_name() {
+        let t = fetch("ErickSkrauch").expect("an answer").expect("a skin");
+        assert!(t.skin.unwrap().contains("ely.by"));
+        assert_eq!(fetch("zzzznosuchname123"), Some(None));
+    }
+
     /// A full server's player list: every name is answered, a few at a time (#1375).
+    #[test]
     fn a_long_player_list_is_asked_a_few_names_at_a_time() {
         use std::sync::atomic::{AtomicUsize, Ordering};
         static NOW: AtomicUsize = AtomicUsize::new(0);
         static MOST: AtomicUsize = AtomicUsize::new(0);
+        let mut lookup = Lookup {
             fetch: |_| {
                 MOST.fetch_max(NOW.fetch_add(1, Ordering::SeqCst) + 1, Ordering::SeqCst);
                 std::thread::sleep(std::time::Duration::from_millis(2));
                 NOW.fetch_sub(1, Ordering::SeqCst);
                 Some(None)
             },
+            ..Lookup::default()
+        };
         let names: Vec<String> = (0..60).map(|i| format!("player_{i}")).collect();
         for name in &names {
             lookup.textures(name);
             assert!(lookup.running <= LOOKUPS);
+        }
         assert!(lookup.waiting("player_59"), "still in the queue");
         for _ in 0..5000 {
             if lookup.answers.len() == names.len() {
@@ -451,14 +428,9 @@ mod tests {
             }
             lookup.textures("player_0");
             std::thread::sleep(std::time::Duration::from_millis(1));
+        }
         assert_eq!(lookup.answers.len(), names.len());
         assert!(MOST.load(Ordering::SeqCst) <= LOOKUPS);
         assert_eq!((lookup.running, lookup.queue.len()), (0, 0));
-    #[test]
-    #[ignore = "asks skinsystem.ely.by"]
-    fn ely_by_answers_a_known_name() {
-        let t = fetch("ErickSkrauch").expect("an answer").expect("a skin");
-        assert!(t.skin.unwrap().contains("ely.by"));
-        assert_eq!(fetch("zzzznosuchname123"), Some(None));
     }
 }

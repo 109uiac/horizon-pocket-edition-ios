@@ -522,6 +522,7 @@ impl TouchControls {
     fn swipe_target(&self, index: usize) -> Option<(String, Vec<String>)> {
         if !self.custom_placement(index).swipeable {
             return None;
+        }
         let btn = self.settings.custom_buttons.get(index)?;
         // A key another finger holds, or a latch holds, is not pressed again by a Hold button;
         // a Toggle button flips it and a Single one presses it once, whatever holds it.
@@ -530,6 +531,8 @@ impl TouchControls {
         if btn.key == "key.keyboard.unknown"
             || (taken && self.custom_placement(index).press_mode() == layout::PressMode::Hold)
         {
+            return None;
+        }
         let extras = [&btn.second_key, &btn.third_key]
             .into_iter()
             .filter(|extra| {
@@ -540,6 +543,7 @@ impl TouchControls {
             .cloned()
             .collect();
         Some((btn.key.clone(), extras))
+    }
     /// Whether a button carrying `key` has Pass-through on: a finger on it looks as well.
     fn custom_key_passes_through(&self, key: &str) -> bool {
         self.settings
@@ -775,6 +779,7 @@ mod tests {
     }
     fn release(key: &str) -> (String, bool) {
         (key.into(), false)
+    }
     /// Two buttons side by side, `z` (with `c` as its extra key) and `x`, both with Swipe on.
     fn swipe_row() -> TouchControls {
         let mut t = TouchControls::default();
@@ -786,9 +791,11 @@ mod tests {
             }
             for layout in &mut btn.layouts {
                 layout.swipeable = true;
+            }
             t.settings.custom_buttons.push(btn);
         }
         t
+    }
     #[test]
     fn a_layout_keeps_no_more_buttons_than_the_limit() {
         let mut settings = Settings::default();

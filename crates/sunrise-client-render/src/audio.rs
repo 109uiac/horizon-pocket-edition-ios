@@ -1158,6 +1158,18 @@ fn mix_pieces(mixer: &mut Mixer, data: &mut [f32], channels: usize, rate: u32) {
     }
     streams::request_pull(&mixer.streams, data.len() / channels, rate);
 }
+/// A sound made as it plays (voice chat's voices), mixed in with the game's own: asked by the
+/// output for its next samples, at the output's pace.
+pub trait StreamSource: Send + Sync {
+    /// Adds its sound to `out` (`channels` interleaved, at `rate`); false when it had none.
+    fn render(&self, out: &mut [f32], channels: usize, rate: u32) -> bool;
+}
+
+/// Mixes `source` into whatever the game plays, from the next buffer on (None: no more).
+pub fn set_stream_source(source: Option<Arc<dyn StreamSource>>) {
+    *STREAM_SOURCE.write().unwrap_or_else(|e| e.into_inner()) = source;
+}
+
 // Only the output stream mixes; a build without one (no `audio` feature) never does.
 #[cfg_attr(not(feature = "audio"), allow(dead_code))]
 fn stream_source() -> Option<Arc<dyn StreamSource>> {

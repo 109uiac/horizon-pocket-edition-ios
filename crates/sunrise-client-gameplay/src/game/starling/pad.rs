@@ -503,6 +503,8 @@ impl crate::game::ClientGame<'_> {
                 });
                 self.mapped_key(lp, KeyCode::KeyQ, down, false, KeyCode::KeyQ, Source::Pad)
             }
+            // TODO(starling): pad zoom/waypoints wiring; acknowledge for now.
+            Route::Zoom | Route::Waypoints | Route::AddWaypoint => Ok(()),
             Route::Key(key) => self.mapped_key(lp, key, down, false, key, Source::Pad),
         }
     }

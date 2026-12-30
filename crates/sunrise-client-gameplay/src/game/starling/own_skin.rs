@@ -502,7 +502,7 @@ impl crate::game::ClientGame<'_> {
         if !cfg!(target_os = "ios") || !self.title_main() || hidden {
             return None;
         }
-        let r = self.client.renderer.as_ref()?;
+        let r = self.client.renderer.0.as_ref()?;
         let b = self.interface_batch([r.config.width, r.config.height]);
         let room = (b.width.ceil() / 2.0).floor() - 100.0;
         let x = ((room - BUTTON_WIDTH) / 2.0).floor();

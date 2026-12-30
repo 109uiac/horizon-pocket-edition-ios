@@ -302,7 +302,10 @@ impl ClientGame<'_> {
                     );
                 }
             }
+            #[cfg(any(target_os = "android", target_os = "ios"))]
             Action::Voice => self.voice_page_show(),
+            #[cfg(not(any(target_os = "android", target_os = "ios")))]
+            Action::Voice => {} // TODO(starling): the voice page's module is mobile-only.
             Action::Copy => self.friends_copy(),
             Action::Stop => self.friends_stop(lp),
             // The system browser, as the folder buttons open their folders.

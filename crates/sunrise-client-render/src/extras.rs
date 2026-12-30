@@ -82,6 +82,8 @@ pub struct Extras {
     pub chat_animation: bool,
     /// The indicator bar at the left of a chat line (on by default, as vanilla).
     pub chat_indicator: bool,
+    /// Local equivalents selected from the mobile launcher, off by default.
+    pub local_tools: u32,
     /// No AI: every AI feature hidden and off (`sunrise_core::no_ai`; the launcher writes it too).
     pub no_ai: bool,
     /// Agents may control the game the player starts: it opens its control socket for
@@ -124,6 +126,7 @@ impl Default for Extras {
             last_shader_pack: String::new(),
             chat_animation: false,
             chat_indicator: true,
+            local_tools: 0,
             no_ai: false,
             agent_control: false,
             repro_keys: false,
@@ -204,6 +207,7 @@ impl Extras {
                 "lastShaderPack" => e.last_shader_pack = value.to_owned(),
                 "chatAnimation" => e.chat_animation = flag(e.chat_animation),
                 "chatIndicator" => e.chat_indicator = flag(e.chat_indicator),
+                "iosLocalTools" => e.local_tools = value.parse().unwrap_or_default(),
                 sunrise_core::no_ai::KEY => e.no_ai = flag(e.no_ai),
                 "agentControl" => e.agent_control = flag(e.agent_control),
                 "reproKeys" => e.repro_keys = flag(e.repro_keys),
@@ -254,6 +258,9 @@ impl Extras {
         push("lastShaderPack", &self.last_shader_pack);
         push("chatAnimation", &bool_text(self.chat_animation));
         push("chatIndicator", &bool_text(self.chat_indicator));
+        if self.local_tools != 0 {
+            push("iosLocalTools", &self.local_tools);
+        }
         push(sunrise_core::no_ai::KEY, &bool_text(self.no_ai));
         push("agentControl", &bool_text(self.agent_control));
         push("reproKeys", &bool_text(self.repro_keys));

@@ -812,6 +812,8 @@ fn hand_arc_returns_to_rest_and_mirrors() {
         hand_arc(0.35, 0.8, true),
         ([-p[0], p[1], p[2]], [r[0], -r[1], -r[2]])
     );
+}
+
 /// `celestial_bodies`: each quad comes with what it is, and a body whose sprite is missing
 /// leaves out its quad and its entry alike, so the moon alone is the first quad.
 #[cfg(test)]
@@ -839,6 +841,8 @@ mod celestial_body_tests {
         let (quads, bodies) = celestial_bodies(&sprites, &sky, MOON, u32::MAX);
         assert_eq!(quads.len(), bodies.len() * 4, "one entry a quad");
         (quads.iter().step_by(4).map(|v| v.uv).collect(), bodies)
+    }
+
     #[test]
     fn the_sun_then_the_moon() {
         // The moon's UVs run the other way round: its first corner is (u1, v1).
@@ -846,11 +850,24 @@ mod celestial_body_tests {
             bodies(&[SUN, MOON]),
             (vec![[0.25, 0.0], [0.625, 0.125]], vec![Sun, Moon])
         );
+    }
+
+    #[test]
     fn the_moon_alone_is_the_first_quad_and_the_moon() {
         assert_eq!(bodies(&[MOON]), (vec![[0.625, 0.125]], vec![Moon]));
+    }
+
+    #[test]
     fn the_sun_alone_is_the_sun() {
         assert_eq!(bodies(&[SUN]), (vec![[0.25, 0.0]], vec![Sun]));
+    }
+
+    #[test]
     fn no_sprite_no_body() {
         assert_eq!(bodies(&[]), (vec![], vec![]));
+    }
+}
+
 use sunrise_gameplay_common::game::held_items::HeldItemsGameExt1 as _;
+
 use sunrise_gameplay_common::game::player_identity::PlayerIdentityGameExt1 as _;

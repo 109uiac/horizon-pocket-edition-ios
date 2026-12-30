@@ -15,8 +15,8 @@ const GAME_STACK_LEFT: usize = 8 << 20;
 
 /// The mark that says this program is the game, kept in it as the desktop's main.rs keeps it
 /// (horizon-official).
-static GAME_IDENTITY: [u8; horizon_mod_package::game_identity::MARK.len()] =
-    horizon_mod_package::game_identity::MARK;
+static GAME_IDENTITY: [u8; sunrise_mod_package::game_identity::MARK.len()] =
+    sunrise_mod_package::game_identity::MARK;
 
 /// What the desktop's mod host installs before the engine starts (horizon-mod-host's
 /// `main_with`), in its order, as Starling's Android library does (android_lib.rs
@@ -24,21 +24,7 @@ static GAME_IDENTITY: [u8; horizon_mod_package::game_identity::MARK.len()] =
 /// (packages, registration data, parts, profiler) and the render points. Without these the game
 /// stops at its first mod guard ("engine platform socket is not installed").
 fn install_platform() -> Result<(), String> {
-    horizon_engine_slots::install_seal(mod_points::__private::seal)
-        .map_err(|error| format!("engine seal: {error}"))?;
-    mod_platform::__private::initialize()
-        .map_err(|error| format!("mod instrumentation is unavailable: {error}"))?;
-    horizon_engine_slots::install_platform(horizon_engine_slots::Platform {
-        install_packages: mod_platform::__private::install_packages,
-        install_registration_data: mod_platform::__private::install_registration_data,
-        install_parts: mod_platform::__private::install_parts,
-        profiler_is_enabled: mod_platform::__private::profiler::is_enabled,
-        profiler_start: mod_platform::__private::profiler::start,
-        profiler_stop: mod_platform::__private::profiler::stop,
-        profiler_summary: mod_platform::__private::profiler::summary,
-        profiler_firefox_profile: mod_platform::__private::profiler::firefox_profile,
-    })
-    .map_err(|error| error.to_string())?;
+    sunrise_mod_host::install_platform()?;
     mod_render::render::install();
     Ok(())
 }
@@ -50,7 +36,7 @@ fn on_game_stack<R>(callback: impl FnOnce() -> R) -> R {
 /// The game folder (Documents) and the private one (Library/Application Support/Starling).
 fn folders() -> (PathBuf, PathBuf) {
     let home = std::env::var_os("HOME").map_or_else(std::env::temp_dir, PathBuf::from);
-    horizon_client::ha_launcher::runtime_folders(
+    sunrise_client::ha_launcher::runtime_folders(
         home.join("Documents"),
         home.join("Library/Application Support/Starling"),
     )
@@ -117,16 +103,16 @@ fn ram_limit_mb() -> String {
 
 pub fn main() {
     // The start's clock, for the log's lines of how long each step took (startup_clock.rs).
-    horizon_client::startup_clock::begin();
+    sunrise_client::startup_clock::begin();
     std::hint::black_box(&GAME_IDENTITY);
     let (folder, private) = folders();
     let _ = std::fs::create_dir_all(&folder);
     let _ = std::fs::create_dir_all(&private);
     // The launcher, or the game in the instance it chose: one of them a process, as Android's
     // (`ha_launcher::start`). The game phase runs in the instance's folder.
-    let (home, phase) = match horizon_client::ha_launcher::start(&private, &folder) {
-        horizon_client::ha_launcher::Start::Game(instance) => (instance, Phase::Game),
-        horizon_client::ha_launcher::Start::Launcher => (folder.clone(), Phase::Launcher),
+    let (home, phase) = match sunrise_client::ha_launcher::start(&private, &folder) {
+        sunrise_client::ha_launcher::Start::Game(instance) => (instance, Phase::Game),
+        sunrise_client::ha_launcher::Start::Launcher => (folder.clone(), Phase::Launcher),
     };
     capture_stderr(&home);
     let (args, env) = command_line(&private);
@@ -158,10 +144,10 @@ pub fn main() {
     if !horizon_gamecontroller::audio_session::play_beside_others() {
         eprintln!("Horizon: the audio session is not shared: other apps' sound will stop");
     }
-    horizon_client::ios::install();
+    sunrise_client::ios::install();
     crate::ai_control::install_ios_hook();
-    horizon_protocol::install_system_srv_lookup(crate::dns::query_srv);
-    horizon_client::ios::set_args(args);
+    sunrise_protocol::install_system_srv_lookup(crate::dns::query_srv);
+    sunrise_client::ios::set_args(args);
     // The engine's seal, the mods' instrumentation, the friends resolver and the diagnostics
     // are the game phase's (start_game): the launcher runs without them, as Android's does.
     let event_loop = match EventLoop::new() {
@@ -228,7 +214,7 @@ impl App {
         let (folder, private) = (self.folder.clone(), self.private.clone());
         // The launcher's log is its own, so the game's last one stays for the diagnostics.
         if self.parked.is_none() {
-            horizon_client::logging::init(&private.join("launcher"), "Launcher");
+            sunrise_client::logging::init(&private.join("launcher"), "Launcher");
         }
         log::info!(
             "Horizon: iOS, launcher over game folder {}, private files {}",
@@ -236,9 +222,9 @@ impl App {
             private.display()
         );
         on_game_stack(|| {
-            horizon_client::ha_launcher::run(folder);
+            sunrise_client::ha_launcher::run(folder);
         });
-        let Some(mut launcher) = horizon_client::ios::started_launcher() else {
+        let Some(mut launcher) = sunrise_client::ios::started_launcher() else {
             log::error!("Horizon: the launcher ended before it started");
             return;
         };
@@ -252,7 +238,7 @@ impl App {
 
     /// Starling's start, as the desktop binary's `main` makes it, up to the game it hands over.
     fn start_game(&mut self, event_loop: &ActiveEventLoop) {
-        horizon_client::ha_launcher::preload::game_started();
+        sunrise_client::ha_launcher::preload::game_started();
         horizon_gamecontroller::pocket::ui(10, Some(&self.private));
         let (home, folder, private) =
             (self.home.clone(), self.folder.clone(), self.private.clone());
@@ -265,25 +251,25 @@ impl App {
         }
         // Play with Friends' joining side: without it no invite code joins, and the title's
         // Friends button stays off. The desktop's program registers it too (horizon-official).
-        if let Err(error) = horizon_hooks::register(&horizon_friends::game::HOOKS) {
+        if let Err(error) = sunrise_hooks::register(&sunrise_friends::game::HOOKS) {
             eprintln!("Horizon: Play with Friends did not register: {error}");
         }
         // What the launcher's settings ask of the game's run, as Android's start does.
-        horizon_client::ha_launcher::game_started(&folder, &home);
+        sunrise_client::ha_launcher::game_started(&folder, &home);
         // Options > Diagnostics, as Android's: the session's checkpoints, from the start.
-        if let Err(error) = horizon_client::diagnostics::initialize(
+        if let Err(error) = sunrise_client::diagnostics::initialize(
             &private,
             serde_json::json!({"abi": std::env::consts::ARCH, "system": "ios"}),
         ) {
             eprintln!("Horizon: could not initialize diagnostics: {error}");
         }
         let game = on_game_stack(|| {
-            horizon_client::entry::set_after_log(move || {
+            sunrise_client::entry::set_after_log(move || {
                 log::info!(
                     "Horizon: iOS, game folder {}, private files {}, arguments {:?}",
                     home.display(),
                     private.display(),
-                    horizon_client::ios::args()
+                    sunrise_client::ios::args()
                 );
                 // The Simulator's check of voice chat's calls into the system
                 // (tools/ci/ios_simulator_smoke.sh sets this; no player's phone does).
@@ -293,26 +279,22 @@ impl App {
                     }
                 }
                 // Read from the app's bundle (`assets/`), as Android's from the APK.
-                horizon_client::preparer::put_shader_pack(&home);
+                sunrise_client::preparer::put_shader_pack(&home);
                 // The saved Microsoft sign-in renews while the game loads.
-                horizon_client::accounts::resume();
+                sunrise_client::accounts::resume();
             });
             // The code mods are the ones this app was built with (iOS runs no code it did not
             // ship with), loaded as the desktop's mod host loads the ones beside its program.
-            let (entries, slots, native) = crate::built_mods::built();
-            // Only those the player has on: an app carries the whole catalog, and two of its mods
-            // that can't run together stopped the start even with both off (start_check.py).
-            let (entries, native) = horizon_mod_host::switched_on(entries, native, &instance);
-            horizon_client::entry::start(
+            let (entries, native) = crate::built_mods::built();
+            sunrise_client::entry::start(
                 native,
-                move |native, launch| horizon_mod_host::load_code(entries, &slots, native, launch),
-                horizon_mod_host::code_runtime(),
-                horizon_client::entry::prepare(),
+                move |native, launch| sunrise_mod_host::load_code(entries, native, launch),
+                sunrise_client::entry::prepare(),
             );
-            horizon_client::ios::started_game()
+            sunrise_client::ios::started_game()
         });
         let Some(mut game) = game else {
-            let why = horizon_client::ios::take_failure()
+            let why = sunrise_client::ios::take_failure()
                 .unwrap_or_else(|| "the game ended before it started".to_owned());
             eprintln!("Horizon: the game did not start in this process: {why}");
             log::error!("Horizon: {why}");
@@ -321,7 +303,7 @@ impl App {
         // The game is on its way: the launch request is kept no longer, so a start that never
         // reaches the game falls back to the launcher instead of retrying the game. (`private`
         // moved into the start's log line above; the field holds the same folder.)
-        horizon_client::ha_launcher::acknowledge_play(&self.private);
+        sunrise_client::ha_launcher::acknowledge_play(&self.private);
         on_game_stack(|| {
             game.new_events(event_loop, StartCause::Init);
             game.resumed(event_loop);
@@ -330,12 +312,12 @@ impl App {
     }
 
     fn resume_parked(&mut self, event_loop: &ActiveEventLoop) {
-        horizon_client::ha_launcher::preload::discard();
-        horizon_threads::release_free_memory();
-        horizon_client::ha_launcher::clear_window();
-        horizon_client::ha_launcher::acknowledge_play(&self.private);
+        sunrise_client::ha_launcher::preload::discard();
+        sunrise_threads::release_free_memory();
+        sunrise_client::ha_launcher::clear_window();
+        sunrise_client::ha_launcher::acknowledge_play(&self.private);
         // Do not start the performance recorder or register engine hooks twice.
-        horizon_client::ha_launcher::RETURNED.store(true, std::sync::atomic::Ordering::Release);
+        sunrise_client::ha_launcher::RETURNED.store(true, std::sync::atomic::Ordering::Release);
         self.phase = Phase::Game;
         horizon_gamecontroller::pocket::ui(10, Some(&self.private));
         self.handler = self.parked.take();
@@ -359,17 +341,17 @@ impl App {
             && self.launcher_drew()
         {
             self.autoplay_done = true;
-            let _ = horizon_client::ha_launcher::play(false);
+            let _ = sunrise_client::ha_launcher::play(false);
         }
         let exit = winit::platform::ios::take_exit_request();
-        let restart = horizon_client::ios::take_restart();
-        let play = horizon_client::ios::take_play_request();
+        let restart = sunrise_client::ios::take_restart();
+        let play = sunrise_client::ios::take_play_request();
         let to_launcher =
-            matches!(self.phase, Phase::Game) && horizon_client::ha_launcher::launcher_next();
+            matches!(self.phase, Phase::Game) && sunrise_client::ha_launcher::launcher_next();
         if to_launcher {
             // Keep process-global hooks and the renderer alive. Only the title
             // may hand over; an open world first completes its normal save.
-            horizon_client::ha_launcher::consume_launcher(&self.private);
+            sunrise_client::ha_launcher::consume_launcher(&self.private);
             horizon_gamecontroller::pocket::ui(7, Some(&self.private));
             self.parked = self.handler.take();
             if let Some(game) = self.parked.as_mut() {
@@ -394,14 +376,14 @@ impl App {
                 drop(handler);
             });
         }
-        let name = horizon_client::APP_NAME;
+        let name = sunrise_client::APP_NAME;
         if matches!(self.phase, Phase::Game) {
             // The game ended as it meant to: its hooks hear it, the recording stops and the
             // session is marked clean.
-            horizon_client::ios::game_ended();
-            horizon_client::performance::stop();
+            sunrise_client::ios::game_ended();
+            sunrise_client::performance::stop();
             if !restart {
-                horizon_client::diagnostics::finish();
+                sunrise_client::diagnostics::finish();
             }
         }
         if play {
@@ -409,20 +391,20 @@ impl App {
             // now, in this process and on this loop. None of the game's once-a-process start
             // ran yet (that is start_game's), so unlike a restart this needs no new process.
             log::info!("Horizon: Play pressed: starting the game in this process");
-            horizon_client::ha_launcher::clear_window();
-            horizon_threads::release_free_memory();
-            let choice = horizon_client::ha_launcher::start_from_play(&self.private, &self.folder);
+            sunrise_client::ha_launcher::clear_window();
+            sunrise_threads::release_free_memory();
+            let choice = sunrise_client::ha_launcher::start_from_play(&self.private, &self.folder);
             let instance = match choice {
-                horizon_client::ha_launcher::Start::Game(instance) => instance,
+                sunrise_client::ha_launcher::Start::Game(instance) => instance,
                 // Play wrote the launch request just now and nothing cleared it, so the choice
                 // is the game's; if it ever is not, reopening retries it.
-                horizon_client::ha_launcher::Start::Launcher => {
+                sunrise_client::ha_launcher::Start::Launcher => {
                     self.play_reopen();
                     return;
                 }
             };
             if self.parked.is_some() {
-                if instance != self.home || horizon_client::entry::waits_for_start(&instance) {
+                if instance != self.home || sunrise_client::entry::waits_for_start(&instance) {
                     // Never repoint a running engine's workers at another save directory; and a
                     // mod turned on since the game started is not loaded in it.
                     self.play_reopen();
@@ -460,19 +442,19 @@ impl App {
             // for another: the player opens it again, and the game goes on from what it left
             // for its next start (the world it was opening, game/starling/world_content.rs).
             // The next start is the game's, not the launcher's.
-            horizon_client::ha_launcher::restart_into_game();
+            sunrise_client::ha_launcher::restart_into_game();
             log::info!("Horizon: the game ended to start again: asking to reopen the app");
             log::logger().flush();
             let shown = horizon_gamecontroller::notice(
-                &horizon_client::lang::get_or("pocket.restart.title", "Open %s again")
+                &sunrise_client::lang::get_or("pocket.restart.title", "Open %s again")
                     .replace("%s", name),
-                &horizon_client::lang::get_or(
+                &sunrise_client::lang::get_or(
                     "pocket.restart.message",
                     "Your game is saved. %s has to start again to go on, and iOS lets no app \
                      open itself: tap OK, then open %s again.",
                 )
                 .replace("%s", name),
-                &horizon_client::lang::get_or("gui.ok", "OK"),
+                &sunrise_client::lang::get_or("gui.ok", "OK"),
             );
             if !shown {
                 std::process::exit(0);
@@ -491,19 +473,19 @@ impl App {
     /// The game could not start in this process: the notice that asks to open the app again,
     /// into the game the launch request still names.
     fn play_reopen(&mut self) {
-        horizon_client::ha_launcher::restart_into_game();
-        let name = horizon_client::APP_NAME;
+        sunrise_client::ha_launcher::restart_into_game();
+        let name = sunrise_client::APP_NAME;
         log::info!("Horizon: asking to reopen the app into the game");
         log::logger().flush();
         let shown = horizon_gamecontroller::notice(
-            &horizon_client::lang::get_or("pocket.play.title", "Starting the game"),
-            &horizon_client::lang::get_or(
+            &sunrise_client::lang::get_or("pocket.play.title", "Starting the game"),
+            &sunrise_client::lang::get_or(
                 "pocket.play.message",
                 "The launcher is done. %s has to start again to play, and iOS lets no app \
                  open itself: tap OK, then open %s again.",
             )
             .replace("%s", name),
-            &horizon_client::lang::get_or("gui.ok", "OK"),
+            &sunrise_client::lang::get_or("gui.ok", "OK"),
         );
         if !shown {
             std::process::exit(0);
@@ -558,17 +540,17 @@ impl App {
         log::logger().flush();
         crate::ai_control::on_app_panic();
         self.handler = None;
-        let name = horizon_client::APP_NAME;
+        let name = sunrise_client::APP_NAME;
         let shown = horizon_gamecontroller::notice(
-            &horizon_client::lang::get_or("pocket.crashed.title", "%s stopped").replace("%s", name),
-            &horizon_client::lang::get_or(
+            &sunrise_client::lang::get_or("pocket.crashed.title", "%s stopped").replace("%s", name),
+            &sunrise_client::lang::get_or(
                 "pocket.crashed.message",
                 "The game ran into something it cannot recover from and has to close. Your game \
                  is saved; open %s again to go on. If it keeps happening, the log in the app's \
                  Documents/logs folder says what went wrong.",
             )
             .replace("%s", name),
-            &horizon_client::lang::get_or("gui.ok", "OK"),
+            &sunrise_client::lang::get_or("gui.ok", "OK"),
         );
         if !shown {
             std::process::exit(0);
@@ -630,7 +612,7 @@ impl App {
         // Files other apps handed this one ("Open in", the share sheet): into the import inbox,
         // which the game installs from.
         for file in winit::platform::ios::take_opened_files() {
-            horizon_client::ios::put_in_inbox(&file.path);
+            sunrise_client::ios::put_in_inbox(&file.path);
         }
         // The scene is active now, so the deferred game start runs (see `pending_game`): its heavy
         // read of the compiled mod packages must not block the scene's creation on the main thread.
@@ -676,8 +658,8 @@ impl App {
 
     fn memory_warning_inner(&mut self, event_loop: &ActiveEventLoop) {
         log::warn!("Horizon: iOS is short of memory: freeing what the game does not use");
-        horizon_client::ha_launcher::preload::discard();
-        horizon_threads::release_free_memory();
+        sunrise_client::ha_launcher::preload::discard();
+        sunrise_threads::release_free_memory();
         if let Some(game) = self.parked.as_mut() {
             on_game_stack(|| game.memory_warning(event_loop));
         }

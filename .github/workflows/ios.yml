@@ -127,7 +127,7 @@ env:
   # The mod builds service the app asks for a build with catalog mods (a repository variable:
   # packaging/mod-builds-worker/README.md). Without it the app says it has none.
   HORIZON_MOD_BUILDS_URL: ${{ vars.HORIZON_MOD_BUILDS_URL }}
-  # The edition the app is (crates/horizon-client/src/ios_releases.rs): by the tag it is built at,
+  # The edition the app is (crates/sunrise-client/src/ios_releases.rs): by the tag it is built at,
   # `v1.1.6-shared-worlds` being the plain build (no mods built in) and `-shared-worlds-mods` the
   # Mods one; at a branch, the branch's own. A mod build the app asks for is made at its tag.
   HORIZON_IOS_EDITION: ${{ inputs.edition || (endsWith(inputs.release_tag || github.ref_name, '-shared-worlds') && 'shared-worlds') || (endsWith(inputs.release_tag || github.ref_name, '-shared-worlds-mods') && 'shared-worlds-mods') || '' }}
@@ -274,7 +274,7 @@ jobs:
         working-directory: ${{ runner.temp }}/src
         run: |
           set -o pipefail
-          cargo check --locked -p horizon-client -p horizon-client-render 2>&1 | tee check.log
+          cargo check -p sunrise-client -p sunrise-client-render 2>&1 | tee check.log
       - name: The options UI's tests
         working-directory: ${{ runner.temp }}/src
         # Three of these fail on the base commit too (tests-report runs them there to say so):
@@ -282,7 +282,7 @@ jobs:
         # extras_from_horizon_settings_edit_shared_settings_and_return — skipped, not theirs.
         run: |
           set -o pipefail
-          cargo test --locked -p horizon-client-render options_ui -- \
+          cargo test -p sunrise-client-render options_ui -- \
             --skip horizon_option_pages_follow_the_language \
             --skip horizon_pages_slider_and_wheel_parity \
             --skip extras_from_horizon_settings_edit_shared_settings_and_return 2>&1 | tee test.log

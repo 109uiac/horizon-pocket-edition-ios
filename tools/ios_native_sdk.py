@@ -16,7 +16,7 @@ where the game reads it.
 workspace package `native-mods-build/<id>/` (a plain Rust library, `hmod_<id>`), writes
 `crates/horizon-ios-game/src/built_mods.rs` (the mods' entries, their build records and their packages'
 folder, which `app.rs` hands the engine as the desktop's mod host does its own) and adds the packages
-to that crate's dependencies. OUT gets `horizon-native-mods/<id>/`, each mod's whole package: the
+to that crate's dependencies. OUT gets `sunrise-native-mods/<id>/`, each mod's whole package: the
 build copies it beside the app's program, where the engine reads a built mod's manifest and content
 (`horizon_mod_package::runtime::Runtime::load`). It also prints, as JSON, what it built in.
 
@@ -371,8 +371,8 @@ pub mod horizon_pe_entry {{
 def built_mods(plans: list[dict]) -> str:
     """crates/horizon-ios-game/src/built_mods.rs for these mods."""
     records = "".join(
-        f'    mod_platform::__private::native::BuiltMod {{\n        id: "{p["id"]}",\n'
-        f'        version: "{p["version"]}",\n        side: mod_platform::Side::{p["side"]},\n    }},\n'
+        f'    mod_vocab::__private::native::BuiltMod {{\n        id: "{p["id"]}",\n'
+        f'        version: "{p["version"]}",\n        side: mod_vocab::content::package_side::Side::{p["side"]},\n    }},\n'
         for p in plans)
     entries = "".join(f'                "{p["id"]}" => hmod_{p["id"]}::horizon_pe_entry::entry(),\n' for p in plans)
     names = ", ".join(f'{p["id"]} {p["version"]}' for p in plans)
@@ -380,31 +380,30 @@ def built_mods(plans: list[dict]) -> str:
 //! build; the file in the repository is the one of an app without mods.
 
 /// The mods compiled into this program, as the engine checks their packages against them.
-static BUILT: &[mod_platform::__private::native::BuiltMod] = &[
+static BUILT: &[mod_vocab::__private::native::BuiltMod] = &[
 {records}];
 
 /// The mods' entries and typed listeners in the order they were built in, and their packages (beside
-/// the program, in `horizon-native-mods/`), for `horizon_mod_host::load_code`. A package that does not
+/// the program, in `sunrise-native-mods/`), for `sunrise_mod_host::load_code`. A package that does not
 /// read is isolated: no entry runs without its own checked manifest.
 pub fn built() -> (
     Vec<mod_platform::ModEntry>,
-    Vec<horizon_mod_host::SlotListener>,
-    horizon_mod_package::runtime::Runtime,
+    sunrise_mod_package::runtime::Runtime,
 ) {{
     let packages = std::env::current_exe()
         .map_err(|error| error.to_string())
         .and_then(|program| {{
-            use horizon_mod_package::runtime::Runtime;
+            use sunrise_mod_package::runtime::Runtime;
             // The signed app inventory is immutable across world changes. Keep the
             // fast path to one pass; retry only after a package validation error.
-            Runtime::load(&program, BUILT).or_else(|error| {{
+            Runtime::load_with_builtins(&program, BUILT, &[]).or_else(|error| {{
                 eprintln!("Horizon: isolating invalid built-in packages: {{error}}");
-                static VALID: std::sync::OnceLock<Vec<mod_platform::__private::native::BuiltMod>> = std::sync::OnceLock::new();
+                static VALID: std::sync::OnceLock<Vec<mod_vocab::__private::native::BuiltMod>> = std::sync::OnceLock::new();
                 let valid = VALID.get_or_init(|| BUILT.iter().filter_map(|expected| {{
-                    Runtime::load(&program, std::slice::from_ref(expected)).ok().map(|_| *expected)
+                    Runtime::load_with_builtins(&program, std::slice::from_ref(expected), &[]).ok().map(|_| *expected)
                 }}).collect());
                 if valid.is_empty() {{ return Err(error.to_string()); }}
-                Runtime::load(&program, valid).map_err(|e| e.to_string())
+                Runtime::load_with_builtins(&program, valid, &[]).map_err(|e| e.to_string())
             }})
         }});
     match packages {{
@@ -418,11 +417,7 @@ pub fn built() -> (
             let entries = packages.built().iter().map(|record| match record.id {{
 {entries}                _ => unreachable!("not in the compiled inventory"),
             }}).collect();
-            (
-                entries,
-                Vec::new(),
-                packages,
-            )
+            (entries, packages)
         }}
         Err(error) => {{
             eprintln!("Horizon: the mods this app was built with are left out: {{error}}");
@@ -633,7 +628,7 @@ def add(index: Path, out: Path, wanted: list[str]) -> None:
             raw_files = dict(raw_files)
             raw_files['horizon-mod.toml'] = runtime_manifest(key, raw_files['horizon-mod.toml'])
         for name, data in raw_files.items():
-            target = out / "horizon-native-mods" / mod_id / name
+            target = out / "sunrise-native-mods" / mod_id / name
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(data)
         unpack(folder, mod_id, build_files, p)

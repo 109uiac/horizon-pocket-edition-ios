@@ -18,7 +18,7 @@ log = "0.4"
 
 [dev-dependencies]
 # The NAT lab's ends (examples/natlab.rs, tools/ci/natlab.sh): Play with Friends through bore.
-horizon-friends = { path = "../horizon-friends" }
+sunrise-friends = { path = "../sunrise-friends" }
 
 [lints]
 workspace = true

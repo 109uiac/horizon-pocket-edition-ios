@@ -21,28 +21,27 @@ serde_json = "1"
 # The game (Starling's), its iOS hooks (horizon-client/src/ios.rs) and its start (entry.rs).
 # `horizon-extras`, as Starling's Android library: Options' Horizon Settings and Mods, Play with
 # Friends and the cosmetics, which 0.8.0 had before Horizon put them behind the feature.
-horizon-client = { path = "../horizon-client", default-features = false, features = ["horizon-extras"] }
+sunrise-client = { path = "../sunrise-client", default-features = false, features = ["client", "sunrise-extras"] }
 # What the desktop's mod host installs before the engine starts (app.rs `install_platform`), as
 # Starling's Android library does (crates/horizon-android).
-horizon-engine-slots = { path = "../horizon-engine-slots" }
-mod_platform = { package = "horizon-mod-api", path = "../horizon-mod-api" }
-mod_points = { package = "horizon-mod-points", path = "../horizon-mod-points" }
-mod_render = { package = "horizon-mod-render", path = "../horizon-mod-render" }
+mod_platform = { package = "sunrise-mod-api", path = "../sunrise-mod-api" }
+mod_render = { package = "sunrise-mod-render", path = "../sunrise-mod-render" }
+mod_vocab = { package = "sunrise-mod-vocab", path = "../sunrise-mod-vocab" }
 # The code mods' loading, as the desktop's mod host loads them (`load_code`, app.rs `start_game`):
 # on iOS only what the app was built with, since it runs no code it did not ship with.
-horizon-mod-host = { path = "../horizon-mod-host", default-features = false }
+sunrise-mod-host = { path = "../sunrise-mod-host", default-features = false }
 # The packages of those mods, and the mark that says this program is the game.
-horizon-mod-package = { path = "../horizon-mod-package" }
+sunrise-mod-package = { path = "../sunrise-mod-package" }
 # Play with Friends' joining side: the resolver of invite codes, which the program registers
 # with the game's hooks before it starts, as the desktop's does (horizon-official).
-horizon-friends = { path = "../horizon-friends", features = ["game"] }
-horizon-hooks = { path = "../horizon-hooks" }
+sunrise-friends = { path = "../sunrise-friends", features = ["game"] }
+sunrise-hooks = { path = "../sunrise-hooks" }
 # UIKit, GameController and the Keychain: the calls the launcher makes.
 horizon-gamecontroller = { path = "../horizon-gamecontroller" }
 # SRV records through iOS's resolver (dns.rs).
-horizon-protocol = { path = "../horizon-protocol" }
+sunrise-protocol = { path = "../sunrise-protocol" }
 # Free memory given back when iOS warns (`memory_warning`).
-horizon-threads = { path = "../horizon-threads" }
+sunrise-threads = { path = "../sunrise-threads" }
 winit = "0.30.13"
 # The 16 MB stack every event-loop callback runs on: iOS gives its main thread 1 MB.
 stacker = "0.1"
@@ -55,7 +54,7 @@ ureq = { version = "2", default-features = false, features = ["tls"] }
 [features]
 default = ["audio"]
 # Sound: cpal over CoreAudio.
-audio = ["horizon-client/audio"]
+audio = ["sunrise-client/audio"]
 
 [lints]
 workspace = true

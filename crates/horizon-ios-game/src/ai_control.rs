@@ -1454,7 +1454,7 @@ mod ios_runtime {
         }
         // Best-effort immediate release through the bridge (do not block long).
         drop(state);
-        let _ = horizon_client::control::bridge_command(
+        let _ = sunrise_client::control::bridge_command(
             "release".to_owned(),
             Duration::from_millis(750),
         );
@@ -1630,7 +1630,7 @@ mod ios_runtime {
     }
 
     fn execute_line(line: &str) -> Result<Value, String> {
-        let raw = horizon_client::control::bridge_command(line.to_owned(), BRIDGE_TIMEOUT)?;
+        let raw = sunrise_client::control::bridge_command(line.to_owned(), BRIDGE_TIMEOUT)?;
         serde_json::from_str::<Value>(&raw).map_err(|e| {
             format!(
                 "command returned invalid JSON: {e}; raw: {}",
@@ -2091,7 +2091,7 @@ mod ios_runtime {
         }
 
         // Best-effort release so keys don't stay stuck.
-        let _ = horizon_client::control::bridge_command(
+        let _ = sunrise_client::control::bridge_command(
             "release".to_owned(),
             Duration::from_millis(750),
         );
@@ -2129,20 +2129,20 @@ mod ios_runtime {
         if let Some(c) = cancel {
             c.store(true, Ordering::Relaxed);
         }
-        let _ = horizon_client::control::bridge_command(
+        let _ = sunrise_client::control::bridge_command(
             "release".to_owned(),
             Duration::from_millis(500),
         );
     }
 
     fn clear_bridge_best_effort() {
-        horizon_client::control::clear_bridge();
+        sunrise_client::control::clear_bridge();
     }
 }
 
 #[cfg(target_os = "ios")]
 pub fn install_ios_hook() {
-    horizon_client::ios::install_ai_control(horizon_client::ios::AiControlHook {
+    sunrise_client::ios::install_ai_control(sunrise_client::ios::AiControlHook {
         settings_json: ios_runtime::settings_json,
         save_settings_json: ios_runtime::save_settings_json,
         has_api_key: ios_runtime::has_api_key,

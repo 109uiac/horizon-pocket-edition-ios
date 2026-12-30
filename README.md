@@ -1,11 +1,10 @@
-<h1 align="center">Starling (iOS)</h1>
-
-<p align="center"><b>Minecraft: Java Edition 26.3 on iPhone and iPad.</b><br>Native. No Java, no emulation.</p>
-
 <p align="center">
   <img src="https://img.shields.io/badge/Minecraft-Java%2026.3-5D9C3F" alt="Minecraft Java 26.3">
-  <img src="https://img.shields.io/badge/iOS%20%26%20iPadOS-15%2B-1C1C1E?logo=apple&logoColor=white" alt="iOS and iPadOS 15 or newer">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-3B2F7E" alt="MIT license"></a>
+  <img src="https://img.shields.io/badge/Rust-stable-B7410E?logo=rust&logoColor=white" alt="Rust">
+  <a href="https://github.com/ludovic111/horizon"><img src="https://img.shields.io/badge/fork%20of-Horizon-F0795A" alt="Fork of Horizon"></a>
+  <img src="https://img.shields.io/badge/platform-Android-2A2470" alt="Android">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-PolyForm%20Shield%20%2B%20Starling%20terms-3B2F7E" alt="PolyForm Shield licence with the Starling Additional Terms"></a>
+  <a href="https://discord.gg/7xcp8Y5nkv"><img src="https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white" alt="Discord"></a>
 </p>
 
 <table>
@@ -29,7 +28,9 @@ Android port.
 > The app contains no Minecraft code or assets; it downloads the game's files from Mojang on your
 > device. Playing online needs your own copy of Minecraft: Java Edition.
 
-## Contents
+**[Starling v0.9.0](https://github.com/starling-client/starling/releases/latest)**. Already have Starling? Tap **Update** inside the game. New here? Download `starling-0.9.0-arm64-v8a.apk` from [the releases page](https://github.com/starling-client/starling/releases) and open it on the phone (Android asks you to allow installing apps from your browser or file manager).
+
+**Starling Preview**, the next Starling, built on [Sunrise](https://github.com/sunrise-org/sunrise): a test build, published on [the releases page](https://github.com/starling-client/starling/releases) as a pre-release (`starling-preview-arm64-v8a.apk`). It is an app of its own, installed beside the release, with its own `StarlingPreview` folder, worlds, mods and sign-in, and it installs over the earlier Previews.
 
 1. [Download](#1-download)
 2. [Install](#2-install)
@@ -41,270 +42,117 @@ Android port.
 8. [For developers](#8-for-developers)
 9. [Credits and license](#9-credits-and-license)
 
-## 1. Download
+Development happens in [starling-client/starling](https://github.com/starling-client/starling), where Starling and Horizon Android are now one app; Starling on Sunrise is on the `sync-sunrise-1` branch. Builds of every push are **Starling Preview**, in [GitHub Actions](https://github.com/starling-client/starling/actions/workflows/android.yml) (the `starling-apk-<abi>` artifact of a run; GitHub asks you to sign in to download it): an app of its own, installed beside the release, with its own `StarlingPreview` folder and sign-in. You can also [build it from source](#build-from-source).
 
 Pick one. They are the same game; each adds to the one before it.
 
-| Edition | For you if | Download |
+- **A launcher before the game:** profiles, each with its own worlds, mods and settings; a catalog of mods, resource packs and shader packs from Horizon and Modrinth; and your installed content, to turn on and off.
+- **Setting up on the phone:** sign in with your Microsoft account, and the game's files come from Mojang and are prepared on the phone, by a Java runtime fetched just for that and removed after, with every language the game has. While it works, fish in a little pond, or change the settings in a hand-drawn skin made for this screen (the game's own look is part of what is being prepared). Resources prepared on a computer still open too.
+- **The game:** singleplayer with vanilla's world generation, mobs, villagers, raids, redstone, every command, the HUD and the recipe book, on saves in vanilla's format, saved as soon as the app leaves the screen. Worlds from 1.8 to 26.2 are upgraded as vanilla does. Starling follows Horizon closely.
+- **Touch controls:** every action on screen, from the movement stick to the hotbar, chat, commands and F3, with a layout you can move, resize and fade in the game, before a world too, and Sneak as Hold or Toggle. Bedrock's control modes: a stick (floating or fixed) or a D-pad, and tap to interact (a tap hits the mob or uses the block under the finger, a press breaks the block, interacts with the mob or uses the item in the air) or aim crosshair. F3 held offers its combinations (chunk borders, hitboxes, tooltips...); Pick Block and the player list are buttons to turn on; the phone buzzes when a block breaks or a stack splits, and it can aim by turning (gyroscope, off by default). They wear Bedrock's own buttons, fetched on the phone from Mojang's samples repository after the preparing (Starling ships none of them, only their names and hashes), else Starling's own.
+- **Custom controls:** open **H > Controls > Customize Controls**, or **Options > Controls > Customize Layout**. The Horizon Android editor supports MCPE and GoyControl, separate presets, undo/redo, button dimensions, colors, visibility, and up to three input bindings. **Look while interacting** includes attack and use/place gestures; **360-degree movement** is off by default. See [Android controls](docs/android-controls.md).
+- **Bedrock Inventory:** the creative inventory shows the items and your inventory side by side, with six rows of items and a 2x2 crafting grid, and a tap takes a full stack. It is on by default; turn it off in **Options > Controls** for the Java layout.
+- **Your name and your skin:** in Options > Skin Customization, the name your worlds use and a skin from your files (or `Starling/skins`), classic or slim; a skin PNG opened with Starling is put on at once.
+- **The phone's own keyboard:** a tap on a text field brings it up and a tap beside it puts it away, on every screen. Its suggestions, autocorrect, swipe typing and clipboard in the chat, signs and books (commands and searches go without autocorrect), a Paste button on the chat bar, and Enter finishing a command when only one completion fits (`/gamemode c` runs `/gamemode creative`).
+- **Coming from Horizon Android:** Starling offers to bring its worlds and resource packs over, in the setup or over the title screen, and copies them: Horizon Android keeps its own.
+- **Your files within reach:** worlds, resource packs, shader packs, mods and screenshots live in a `Starling` folder on the phone's storage, which any file manager opens (turned down on the first start, it is offered again by the Open Pack Folder buttons). Open a `.starling` or `.hmod` file with Starling to add a pack, a world or a mod.
+- **Made for phones:** settings picked for your device on the first start, and a stats overlay for FPS, memory and temperature.
+- **Horizon's own extras:** new menus (vanilla's are one setting away), graphics presets and more, all off by default where they would change the vanilla look. See [Settings](https://playhorizon.dev/docs/settings).
+- **Resource packs and data packs:** resource packs work, and data packs load functions, predicates and item modifiers.
+- **Servers:** offline-mode servers, behind a proxy such as Velocity too, with their resource packs, coloured chat, boss bars, signs, workstation menus (enchanting, anvil, smithing...), flight and the attributes they set. Plugin servers' dialogs, chat buttons, custom armour (ItemsAdder, Nexo), models riding their mobs (ModelEngine, BetterModel) and clickable furniture work, and the touch stick moves in a way each server's anticheat (GrimAC and the like) accepts: Free Direction, D-pad or Analog, remembered per server.
+- **Shader packs:** Iris and OptiFine packs such as Complementary, MakeUp, BSL, Photon and Bliss run on the phone, translated when they load: put them in `Starling/shaderpacks` and pick one in **Video Settings > Shader Packs**, where the **Auto** profile fits it to the phone, beside **Shader Options**, **Resolution** and **FPS Limit**. On Auto on a Snapdragon 8 Gen 2: MakeUp 87 fps, Complementary Reimagined 59, BSL 54, Complementary Unbound 39, Photon 27 to 39. See the [roadmap](roadmap/starling.md).
+- **Starling Visuals:** Starling's own shader pack, made for phones, which comes with the app: pick it in **Video Settings > Shader Packs** ([packaging/shaderpacks/starling-visuals](packaging/shaderpacks/starling-visuals), also `StarlingVisuals.zip` on the releases page). Sunlight and shadows, water with waves and depth, haze thicker down low and at dawn, sun rays through the trees and clouds, bloom, and light from a torch in your hand.
+- **Mods:** Horizon's mods, on its newest mod API: content mods (`.hmod`), and native mods with a library built for your exact Starling, downloaded from the phone. See [Mods](#mods).
+
+## Android status
+
+What the Android port covers so far; what is being done now and next is in the [roadmap](roadmap/starling.md). The game itself is Horizon's: its parity audit, measured on the desktop, is in [Horizon's project status](https://github.com/ludovic111/horizon#project-status) ([as of Starling's base](docs/horizon-parity.md)).
+
+| Part | Progress | Notes |
 | --- | --- | --- |
-| **Starling** | You play alone, on servers, or with friends by invite code | [**1.1.4**](https://github.com/shopifygav222/horizon-pocket-edition-ios/releases/download/v1.1.4/HorizonPE-1.1.4.ipa) |
-| **Shared Worlds** | Your group wants one world any of you can open, and voice chat in it | [**1.1.4**](https://github.com/shopifygav222/horizon-pocket-edition-ios/releases/download/v1.1.4-shared-worlds/HorizonPE-1.1.4-SharedWorlds.ipa) |
-| **Shared Worlds + Mods** | You want that, plus 27 mods ready from the first start and the Build button for more | [**1.1.7**](https://github.com/vetcuongje-boop/horizon-pocket-edition-ios/releases/download/v1.1.7-shared-worlds-mods/HorizonPE-1.1.7-SharedWorldsMods-unsigned.ipa) ([no mods built in](https://github.com/vetcuongje-boop/horizon-pocket-edition-ios/releases/download/v1.1.7-shared-worlds-mods/HorizonPE-1.1.7-SharedWorldsNoMods-unsigned.ipa)) |
+| The game, singleplayer | <img src="docs/media/progress/100.svg" alt="100%"> | Horizon's game, as on the desktop |
+| Touch controls | <img src="docs/media/progress/100.svg" alt="100%"> | Every action, with an editable layout and buttons of your own; a stick, a D-pad or Free Direction on servers; Bedrock's buttons, fetched from Mojang |
+| Starling folder, `.starling` and `.hmod` files | <img src="docs/media/progress/100.svg" alt="100%"> | Packs, worlds, mods and game files, opened with Starling |
+| Resource packs | <img src="docs/media/progress/100.svg" alt="100%"> | Server packs too, loaded without freezing the game |
+| Performance tuning | <img src="docs/media/progress/95.svg" alt="95%"> | Settings picked per phone, resolution down to 25% for weaker ones; mid-range phones not measured yet |
+| Settings | <img src="docs/media/progress/100.svg" alt="100%"> | Options that do nothing are greyed out, those a phone can't use are hidden |
+| Mods | <img src="docs/media/progress/95.svg" alt="95%"> | Horizon's catalog, in the launcher and in the game: content mods, and native mods with a library built for each Starling (64-bit ARM) |
+| Servers | <img src="docs/media/progress/100.svg" alt="100%"> | Offline-mode servers and proxies, dialogs, chat buttons and links, secure chat with a signed-in account |
+| Server plugins | <img src="docs/media/progress/100.svg" alt="100%"> | Custom armour from any pack, animated models riding mobs, block and item displays, clickable furniture, item cooldowns, HUD text without shadows |
+| Movement on anticheat servers | <img src="docs/media/progress/95.svg" alt="95%"> | Free Direction, D-pad or Analog per server, no pull-backs on GrimAC or Pika in tests; breaking blocks as vanilla predicts them (a dig before the move into its space); some old-version servers behind ViaVersion still pull back |
+| Shader packs | <img src="docs/media/progress/95.svg" alt="95%"> | Complementary, MakeUp, BSL, Photon and Bliss run on a phone, with an Auto profile and Shader Options; some effects still differ |
+| APK builds and updates | <img src="docs/media/progress/100.svg" alt="100%"> | Signed releases on the releases page, offered and installed by the game itself from v0.1.0.1 (the first offered: v0.1.1); every push also builds an APK in GitHub Actions |
+| Open to LAN and invites | <img src="docs/media/progress/95.svg" alt="95%"> | Horizon's, in the game; little tried on a phone so far |
+| Physical controllers | <img src="docs/media/progress/100.svg" alt="100%"> | Android's gamepads, tried on a phone |
+| Setting up on the phone | <img src="docs/media/progress/100.svg" alt="100%"> | Prepared on a phone in 79 s from the official 26.3 files, with Java fetched for it; fishing and hand-drawn settings while it works |
+| Microsoft account sign-in | <img src="docs/media/progress/100.svg" alt="100%"> | On the first start and in the game (the title screen's corner); the code and the ownership check work on a phone |
 
-**1.1.7 is the official release**, built by this fork
-([vetcuongje-boop](https://github.com/vetcuongje-boop/horizon-pocket-edition-ios)): the Build button
-(install mods from the Catalog, press Build, and this fork's service makes an app with them), the
-HNMod channel, LiteMiner, Freecam 1.0.1 and more fixes ([its release page](https://github.com/vetcuongje-boop/horizon-pocket-edition-ios/releases/latest)).
-It comes as Shared Worlds + Mods, with a no-mods build beside it; Starling and Shared Worlds are at 1.1.4.
-**On 1.1.6? Update:** the app offers 1.1.7 at its next start, or install the file over it.
-An app installed from it is offered the fork's next release when it comes out.
+The title screen’s account button also manages saved Microsoft, Ely.by and offline
+profiles. See [Android accounts](docs/android-accounts.md) for switching, registration
+and provider compatibility.
 
-You can switch later: install another edition over the app and your worlds, settings and
-accounts stay.
+ARMv7 build instructions and GPU/memory limitations are documented in
+[Android architectures](docs/android-armv7.md). Release APKs are published for
+ARM64, ARMv7, x86 and x86_64; install the one matching your device.
 
-## 2. Install
+Local crash reports, Android exit history and optional CPU/GPU performance
+recordings are available under **Options → Diagnostics**. Export a diagnostic ZIP,
+review it, then share it with a bug report. See [Android diagnostics](docs/android-diagnostics.md)
+for contents, limits and controls. Before installation or after an early startup
+failure, Diagnostics also opens in a separate window; long-press the app icon to
+reach it without starting the game.
 
-**You need:** iOS 15 or newer, about 2 GB free, and a sideloading app
-([SideStore](https://sidestore.io), [AltStore](https://altstore.io),
-[Sideloadly](https://sideloadly.io) or
-[LiveContainer](https://github.com/LiveContainer/LiveContainer)).
+## Mods
 
-1. Download the `.ipa` from the table above.
-2. Install it with your sideloading app.
-3. Open it on Wi-Fi. The first start downloads the game's files.
-4. Sign in with Microsoft or Ely.by, or play offline.
+Starling runs Horizon's mods, on Horizon's newest mod API. Install them from the catalog, in the launcher or in the game, or open a mod file with Starling: it shows up in **Options > Mods**.
 
-| | |
-| --- | --- |
-| **Updates** | The title screen shows a card when a new version is out. Tap **Update**. Nothing is lost |
-| **Free Apple ID** | The app must be refreshed every 7 days. SideStore and AltStore do it for you |
-| **Your files** | Files app > **On My iPhone > Starling iOS**: worlds are in `saves` |
-| **Add a world, pack or skin** | Open its file with Starling from Files or Safari |
+- **Native mods (64-bit ARM only):** install one from the catalog, then tap **Options > Mods > Compile**. Starling downloads a library built for your exact Starling, usually in seconds, and restarts with it. It needs a connection, and after an update you compile again. Other app architectures explain this limitation and do not offer compilation.
+- **`.hmod`, content mods:** data-only mods, with nothing to compile. See [mods](docs/mods.md).
 
-## 3. Controls
+Starling's old `.hnmod` mods and WebAssembly mods no longer run: mods made for them need their Horizon versions.
 
-<p align="center"><img src="docs/media/controls-mcpe.jpg" alt="The touch controls in a world"></p>
+**Starling is moving to Sunrise's mod API.** The next Starling is built on Sunrise, and new mods should be made for Sunrise. Horizon mods that work on Starling today keep working, and so do the mods made for Starling 0.9.0.
 
-| Control | What it does |
-| --- | --- |
-| **Pad**, bottom left | Move |
-| **Drag** the screen | Look around |
-| **Sword** | Attack and break |
-| **Crosshair button** | Use and place |
-| **Arrows** | Jump, sneak, sprint. Sneak and sprint are tap on, tap off |
-| **Hotbar** | Tap a slot, or slide along it and lift |
-| **...** beside the hotbar | Inventory |
-| **Top row** | Chat, pause, options, camera view, debug screen, and the Bridge button when it's on |
-| **H**, top left | The Control Hub: every touch setting |
+## Build from source
 
-**Holding a button does more:**
+For developers. Requirements: Rust 1.90 or newer with the `aarch64-linux-android` target, [cargo-ndk](https://github.com/bbqsrc/cargo-ndk), the Android SDK (build-tools 35.0.0, platform 36, NDK r28c), a JDK 25 and Python 3.10 or newer.
 
-- **Hold the sword** to keep mining, and to hit a monster again each time your weapon is ready.
-- **Hold the crosshair button** with blocks to keep building. Every block goes on the same side
-  as the first, so a bridge, wall or pillar stays straight.
+```sh
+git clone -b starling https://github.com/starling-client/starling.git
+cd starling
+python packaging/android/build_apk.py            # the APK lands in target/android/
+```
 
-**In the Control Hub** you can move, resize, recolour or hide any button, and change the button
-size, the hotbar size, the look sensitivity and the left-handed layout. The **Hotbar Magnifier**
-is turned off in its Buttons tab.
+The build compiles Horizon's original exporter classes with the host JDK and
+packages their checked bundle. It uses `HORIZON_MINECRAFT_DIR` as a read-only
+source when set; otherwise it downloads checksum-pinned compilation inputs into
+an ignored build cache. Minecraft jars, libraries and assets are never packaged.
 
-**Hitbox size** (Options > Controls > Touch) makes fighting with a thumb easier: raise
-it above 100% (up to 225%) and an attack that just misses a player or a creature still hits it. It
-is off until you raise it, and your reach stays the same. It works in your own worlds. On a server
-it works only if you also turn on **On servers too**, beside it: a server can treat it as cheating
-and kick or ban you, and one with anti-cheat may not count those hits at all. That risk is yours
-to take.
+The setup's hand-drawn skin is made by `python packaging/lowbudget/make.py` (with Pillow) into `packaging/lowbudget/pack`, which the APK carries as it is.
 
-**Bridge button** (turn it on in Options > Controls > Touch; it sits at the end of the top
-row): stand on a block facing where the bridge should go, with blocks in hand, and tap it. You
-turn to look back and a little to one side, down at the angle bridging needs, and crouch, so you
-can't walk off the edge. Pull the pad back and hold the crosshair button: you walk straight
-along the bridge at the game's faster diagonal crouch, and each block goes down as you reach the
-edge. Swipe to look around, or tap Bridge again, to stop. It places nothing and moves you
-nowhere by itself.
+The APK contains no game files. On the phone, Starling downloads them from Mojang's servers and prepares them there. To prepare them on a computer instead, it builds its resources from **your own copy** of Minecraft: Java Edition 26.3, verified against the checksums in `research-lock.json`, the same way Horizon does:
 
-**Hold Attack speed** (Options > Controls > Touch, under Hitbox size) is for servers such as
-Hypixel, whose fights don't use the attack cooldown of newer versions: holding the sword hits a
-steady 5 to 12 times a second instead of waiting for the bar (Casual is 5 to 7, Competitive 8 to
-12). It works only on servers and friends' worlds you join; in your own worlds it still waits for
-the bar. 10 to 12 a second is risky: a server can treat it as an auto-clicker and ban you.
+1. **Client:** install Java Edition with the official launcher and play 26.3 once. Horizon reads `versions/26.3/`, `libraries/` and `assets/` from the launcher's game directory. If yours lives elsewhere, pass `--minecraft-dir` or set `HORIZON_MINECRAFT_DIR`.
+2. **Server jar:** the 26.3 server jar, from the `downloads.server.url` in your launcher's `versions/26.3/26.3.json`. Pass it with `--server-jar` or set `HORIZON_SERVER_JAR`.
 
-**Your own music keeps playing:** start it in another app, then open the game. The
-game's sliders in Options > Music & Sounds set how loud the game is beside it. **Play sound on
-silent** (top of Options > Music & Sounds) plays the game with the iPhone's silent switch on.
+```sh
+cargo run --release -p horizon-prepare -- --prepare --server-jar ~/Downloads/server.jar   # needs JDK 25
+```
 
-**Raised** (Options > Controls > Touch > Raised) is the [Raised](https://github.com/yurisuika/Raised)
-mod's way of moving the HUD, as profiles: a list of them (tap one and the HUD takes its layout at once;
-**New** starts a profile at the default layout, **Rename** and **Delete** change the one in use, **...**
-is the mod's settings). **Move On Screen** opens a drag editor like the controls editor's: drag the hotbar,
-chat, action bar, boss bars, scoreboard, effects, player list, subtitles or toasts where you want them (a
-mod's layers too), with arrows for fine steps and **Undo**. The scoreboard, boss bars, effects, action bar,
-titles, subtitles, toasts and player list can also be made smaller or bigger (30% to 150%) or hidden: pick
-one and use the **Size** row under the arrows. Each profile keeps its own sizes in `raised-profiles.json`;
-`raised.json` stays in the mod's format, and **Reset Raised** on the Touch page puts everything back as the
-mod has it. It works on phones, and the hotbar stays tappable where it is moved to. In the controls editor, **Menu buttons** is the game's **H** and **...** buttons as one item: move
-it, size it, fade it, and choose whether it shows in play or on screens.
+The prepared files land in the gitignored `.local/horizon-client/26.3`. Zip that folder, rename the zip to `.starling` and open it with Starling. It is derived from the game: never commit it or share it.
 
-**Button modes:** each button in the controls editor has a **Mode**: **Hold** (down while the finger is on
-it), **Toggle** (a tap turns it on, the next turns it off) or **Single** (one activation per touch, however
-long the finger stays; it acts again once the finger has left the button and come back). With **Swipe** on,
-a finger that slides onto a button presses it, and a Hold button pressed that way is let go as soon as the
-finger leaves it.
+## Contributing
 
-A controller, keyboard or mouse works as soon as you use it; the touch controls step aside.
+Issues and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Changes to the game itself belong upstream, in [Horizon](https://github.com/ludovic111/horizon); Starling is the Android app around it.
 
-## 4. Mods
+## Licence
 
-Tap **Catalog** on the title screen. It lists mods, shader packs and resource packs. Tap a row to
-read about it.
+The [PolyForm Shield licence with the Starling Additional Terms](LICENSE), adapted from Sunrise's. Code published before the change, Horizon's included, stays under its [MIT licence](LICENSES/MIT-Horizon.txt). Dependencies keep their own licences. Minecraft is a trademark of Mojang Synergies AB; Minecraft code and assets belong to Mojang and Microsoft and are covered by the [Minecraft EULA](https://www.minecraft.net/en-us/eula). Prepared resources stay on your devices and are never published.
 
-Every mod is one of two kinds:
+Third-party credits and licenses: [Third-party notices](THIRD_PARTY_NOTICES.md).
 
-| Kind | What it is | To add it |
-| --- | --- | --- |
-| **CONTENT** | New blocks, items and recipes | Tap **Install**. Done |
-| **NATIVE** | A mod with its own code | Tap **Install**, then **Build** (below) |
-| **OLDER** | A mod made in Horizon's older format, in the Catalog's **Older** tab | Tap **Install**, then **Build** (below) |
+## Author
 
-**Older mods.** The **Older** tab has 35 of them, such as minimaps, Distant Horizons and
-HUDs. A row marked **OLDER · 30-60 MIN** needs the whole game built, so a build with it takes 30
-to 60 minutes; the Mods page names that mod before you tap **Build**. A mod's page says when its
-author calls it unfinished.
+Starling, the Android port, by JuanLuci ([@JuanLuci](https://github.com/JuanLuci)). Horizon made by [Ludovic Marie](https://lu4ovic.com) ([@ludovic111](https://github.com/ludovic111)).
 
-**Servers of older versions.** **ViaHorizon 0.8.8-dev** is included in Shared Worlds + Mods. Select the server version under **Options > Mods > ViaHorizon > Configure** or leave automatic detection on. It lets you join servers of
-Minecraft 1.8 up to 1.21. Your character still moves by today's rules, so a server with strict
-anti-cheat, such as Hypixel, may pull you back now and then; Hypixel takes today's version itself,
-so join it without ViaHorizon.
-
-**Zoom and waypoint buttons.** A zoom or waypoint mod in the app brings its own touch buttons:
-**zoom**, **waypoint list** and **add waypoint**. They show only while such a mod is in the app,
-and move or hide like any button in the Control Hub.
-
-### Building a native mod into the app
-
-iOS only runs code that is part of an app, so the game rebuilds itself with your mods in it. You
-need no computer and no account.
-
-1. Install the mods you want, then close the catalog. The Mods page opens.
-2. Tap **Build**. It takes about 5 minutes (30 to 60 with a mod that needs the whole game
-   built), or no time if someone built the same mods before. When many players are building at
-   once yours waits its turn, and the Mods page says how many builds are ahead of it. You don't
-   have to wait: keep playing, or close the app. The build goes on without it. **Stop the build**
-   stops it.
-3. The game tells you when the build is ready, the next time you open it if it was closed. Open
-   **Options > Mods** and tap **Install...**.
-4. Pick your sideloading app. It installs over your app. Nothing is lost.
-
-| | |
-| --- | --- |
-| **Turn a mod off** | **Options > Mods**, tap the mod. It stops at once |
-| **Remove it from the app** | Turn it off, then **Build** again |
-| **Update the app** | The Mods page says when a new version is out. Tap **Build** |
-| **Put a build away by mistake** | The Mods page: **Bring it back** |
-| **Limit** | 6 new builds a day for one device |
-
-### The 15 mods of the Shared Worlds + Mods edition
-
-They work from the first start. Change or turn off any of them in **Options > Mods**.
-
-| Mod | What it does |
-| --- | --- |
-| **Waymap** | Waypoints and a minimap |
-| **Zoom** | Zoom in |
-| **Jade** | Says what you are looking at |
-| **AppleSkin** | Shows how much hunger a food gives |
-| **Armor Status** | Your armour and its durability |
-| **Status Effect HUD** | Your potion effects and their time left |
-| **Coordinates HUD** | Your position and the way you face |
-| **TreeFall** | Cut the bottom log and the whole tree falls |
-| **RightClickHarvest** | Tap a grown crop to harvest and replant it |
-| **ShulkerPeek** | See inside a shulker box |
-| **Enchantment Hints** | Says what each enchantment does |
-| **BiomeCompass** | A compass that finds a biome |
-| **SmartF3** | A tidier debug screen |
-| **ContinuityHorizon** | Connected textures |
-| **Better Dynamic Lights** | A held torch lights the way |
-
-Zoom and Waymap bring three buttons: **zoom**, **waypoint list** and **add waypoint**.
-[More about these mods](docs/shared-worlds-mods.md)
-
-## 5. Shader packs
-
-Iris and OptiFine shader packs work, such as Complementary, BSL, MakeUp and Photon.
-
-1. Install one from the catalog, or put its `.zip` in `shaderpacks` in the Files app.
-2. Turn it on from the **Shader Packs** screen in Options. This takes a few seconds.
-
-**Starling Visuals** comes with the app and is the lightest. Big packs lower the frame rate and
-use more battery.
-
-## 6. Shared worlds and voice chat
-
-*In the Shared Worlds editions.*
-
-A shared world belongs to your whole group. Whoever opens it first hosts it on their own device.
-When they leave, it moves to someone still playing. Up to 8 players.
-
-**Set it up once.** One person does this, in about 10 minutes, on a phone:
-
-1. Make a free [Cloudflare](https://dash.cloudflare.com) account and create an **R2** storage
-   bucket. This is where the world's copy lives.
-2. Create an **API token** that can read and write that bucket.
-3. In the game, tap **Shared Worlds > Share a World...** and paste the bucket's details.
-4. Tap **Copy World Invite** and send it to your friends. They tap **Add with Invite...**.
-
-Only send the invite to friends you trust: it holds the key to the world.
-
-| To | Do this |
-| --- | --- |
-| **Play** | Tap **Start** if nobody is playing, **Join** if someone is |
-| **Stop hosting** | Save and Quit, and keep the app open until the upload finishes |
-| **Load a backup** | Shared Worlds > the world > **Backups...** |
-| **Talk** | Game Menu > **Friends** > **Voice Chat** > **On**, then tap the microphone button |
-
-Voice chat and your microphone are both off until you turn them on.
-[The full guide](docs/shared-worlds.md)
-
-## 7. Help
-
-| Problem | Fix |
-| --- | --- |
-| The `.ipa` is "corrupt" | Download it again in Safari. If its name ends in `.zip`, rename it to `.ipa`; don't unzip it |
-| The app stops opening after a week | Refresh it in your sideloading app. A free Apple ID lasts 7 days |
-| There is no sound | The iPhone's silent switch (or its Action button's Silent Mode) mutes the game: that is how your own music can play beside it. Turn silent mode off, or turn on **Options > Music & Sounds > Play sound on silent** to hear the game with it on |
-| Low frame rate, or the device gets hot | Lower the render distance and turn the shader pack off |
-| The touch buttons are a mess | Control Hub > Controls > presets > **Default** |
-| A build of mods failed | One mod did not fit this version. Turn it off and build again |
-| Something else | Options > Diagnostics > **Export diagnostic ZIP**, then [open an issue](https://github.com/shopifygav222/horizon-pocket-edition-ios/issues/new/choose) |
-
-## 8. For developers
-
-GitHub builds the app; no Mac is needed. Run the [`ios`](.github/workflows/ios.yml) workflow with
-**Make and keep the unsigned .ipa**.
-
-| Branch | Edition |
-| --- | --- |
-| [`main`](https://github.com/shopifygav222/horizon-pocket-edition-ios/tree/main) | Starling |
-| [`shared-worlds`](https://github.com/shopifygav222/horizon-pocket-edition-ios/tree/shared-worlds) | Shared Worlds |
-| [`shared-worlds-mods`](https://github.com/shopifygav222/horizon-pocket-edition-ios/tree/shared-worlds-mods) | Shared Worlds + Mods |
-
-- [docs/ios.md](docs/ios.md): how the iOS app works.
-- [IOS-SYNC.md](IOS-SYNC.md): every change made to Starling, and how to take in a new Starling
-  release.
-- [packaging/mod-builds-worker](packaging/mod-builds-worker/README.md): the mod build service,
-  for a fork of your own.
-
-## 9. Credits and license
-
-- **[Horizon](https://github.com/ludovic111/horizon)** by Ludovic and contributors: the game.
-- **[Starling](https://github.com/starling-client/starling)** by
-  [JuanLuci](https://github.com/JuanLuci) and [Vasysik](https://github.com/Vasysik): the Android
-  port this app is based on. The world screenshots are Starling's.
-- **[horizon-iOS](https://github.com/meehandaniel4/horizon-iOS)**: the first native mod builds
-  for iOS.
-- **[Opus](https://opus-codec.org)** and **[RNNoise](https://github.com/xiph/rnnoise)**: voice
-  chat's codec and noise filter.
-- **The built-in mods' authors:**
-  [names, sources and licences](docs/shared-worlds-mods.md#the-mods-their-authors-and-licences).
-
-MIT licensed, as Horizon and Starling are: [LICENSE](LICENSE) and
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Tested on a POCO F6 Pro (Snapdragon 8 Gen 2, Adreno 740, 12 GB of RAM, Android 16). It has also run on a Tecno Pova 7, on Mali-G57 and Mali-G68 GPUs, on a Redmi Note 8 (Mali-G52) and on many others.

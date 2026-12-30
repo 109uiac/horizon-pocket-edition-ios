@@ -4,7 +4,7 @@ version = "0.1.0"
 edition.workspace = true
 license.workspace = true
 rust-version = "1.85"
-description = "Starling's game files on iOS without Java: horizon-prepare's tables, made in CI, and the player's own verified Mojang files"
+description = "Starling's game files on iOS without Java: sunrise-prepare's tables, made in CI, and the player's own verified Mojang files"
 publish = false
 
 [dependencies]

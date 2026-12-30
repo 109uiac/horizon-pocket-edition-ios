@@ -3,7 +3,7 @@
 An iPhone runs only code compiled into its own app bundle, so catalog `.hmod` packages that ship
 small `[native.mixin]` or `[native.module]` hooks for desktop source-patching are adapted here at
 workspace-unpack time (`native-mods-build/<id>/`) to pure `horizon-mod-api` (`mod_api`) equivalents,
-while keeping the original `.hmod` files in `out/horizon-native-mods/<id>/` for `Runtime::load`.
+while keeping the original `.hmod` files in `out/sunrise-native-mods/<id>/` for `Runtime::load`.
 """
 
 from __future__ import annotations

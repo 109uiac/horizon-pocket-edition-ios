@@ -9,7 +9,7 @@
 //! bore as a shared world's host has it) and writes its code and tunnel address to FILE. The
 //! guest joins the way a shared world's guest does (the tunnel marked), sends 1 MiB through,
 //! checks the echo, and prints how its connection went as JSON.
-use horizon_friends::{
+use sunrise_friends::{
     Host, HostConfig, HostEvent, PathMode,
     guest::{self, GuestConfig},
     reach,
@@ -50,7 +50,7 @@ fn host(args: &[String]) {
     let bore: IpAddr = arg(args, "--bore").parse().unwrap();
     let stun = arg(args, "--stun");
     let out = arg(args, "--out");
-    let open: horizon_friends::host::Tunnel = Arc::new(move |port: u16| {
+    let open: sunrise_friends::host::Tunnel = Arc::new(move |port: u16| {
         let server = SocketAddr::new(bore, horizon_shared_worlds::bore::CONTROL_PORT);
         let local = SocketAddr::from(([127, 0, 0, 1], port));
         match horizon_shared_worlds::bore::Tunnel::open_at(server, local) {
@@ -67,7 +67,7 @@ fn host(args: &[String]) {
         game: "26.3".into(),
         relay: None,
         path: PathMode::Auto,
-        port: horizon_friends::host::DEFAULT_PORT,
+        port: sunrise_friends::host::DEFAULT_PORT,
         reach: reach::Options {
             map_port: false,
             stun: vec![stun],

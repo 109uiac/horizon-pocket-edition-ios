@@ -5,7 +5,7 @@ import shutil
 import subprocess
 import tempfile
 
-REV = 'c79112827764d3f24d0cad6f8c599ddd94981b5c'
+REV = 'd5475e9cf01c2998b56647bd473ca825002bfb30'
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 

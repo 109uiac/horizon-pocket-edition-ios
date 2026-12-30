@@ -683,14 +683,8 @@ impl crate::game::ClientGame<'_> {
             })
             .transpose()
         {
-            drop(probe);
-            patrix_stage(if built.is_ok() {
-                "RENDERER_OK"
-            } else {
-                "RENDERER_ERROR"
-            });
-        }
-        let renderer = match built {
+            // TODO(sunrise-sync): pocket dropped its `probe` and traced RENDERER_OK/
+            // RENDERER_ERROR here (patrix_stage); that pair is not ported yet.
             Ok(renderer) => renderer,
             Err(error) => {
                 if let Some(renderer) = &mut self.client.renderer.0 {

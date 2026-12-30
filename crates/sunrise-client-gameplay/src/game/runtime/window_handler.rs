@@ -502,16 +502,13 @@ impl crate::game::ClientGame<'_> {
         }
         // Consume the last frame's result: a hidden compositor may stop sending
         // redraws altogether, leaving a successful result stale indefinitely.
+        // TODO(sunrise-sync): pocket counted Poll/Waits into self.frame_diag here;
+        // that diagnostics struct is not ported yet.
         event_loop.set_control_flow(event_loop::redraw_flow(
             &mut self.client.frame_drawn,
             self.common.options.offscreen,
             Instant::now(),
-        );
-        match flow {
-            ControlFlow::Poll => self.frame_diag.polls += 1,
-            _ => self.frame_diag.waits += 1,
-        }
-        event_loop.set_control_flow(flow);
+        ));
     }
 }
 

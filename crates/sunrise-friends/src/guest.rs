@@ -28,9 +28,15 @@ pub struct GuestConfig {
     /// guest whose protocol differs from the host's).
     pub protocol: i32,
     pub game: String,
-    /// STUN servers to learn the public address from (the player's setting).
-    pub stun: Vec<String>,
     pub path: PathMode,
+    /// Endpoints of the code that are the host's public tunnel (a shared world's lease names
+    /// them): dialled only when no other endpoint answered within [`TUNNEL_HEAD_START`], and
+    /// over them the two ends still race for a direct stream. Empty: every endpoint is dialled
+    /// at once, as for any code.
+    pub tunnels: Vec<SocketAddr>,
+    /// STUN servers for this end's public address, offered to the host for the direct races
+    /// over the relay or the tunnel (TCP, then UDP).
+    pub stun: Vec<String>,
 }
 
 /// Why joining failed, in words for the player.

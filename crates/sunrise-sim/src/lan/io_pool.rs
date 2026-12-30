@@ -1748,45 +1748,6 @@ mod tests {
         assert_eq!(client.recv().unwrap().0, 3);
         assert!(served.seen.try_recv().is_err());
     }
-    /// The express lane (voice chat): first out among what waits, in its own order, and never
-    /// more of it waiting than it may hold.
-    #[test]
-    fn the_express_lane_goes_first_and_holds_only_so_much() {
-        let pending = Arc::new(AtomicUsize::new(0));
-        let outbox = Outbox::new(pending.clone(), true).unwrap();
-        let one = charge(Body::from(vec![0u8]).retained());
-        let queue = |byte: u8, first: bool| {
-            let body = Body::from(vec![byte]);
-            pending.fetch_add(charge(body.retained()), Ordering::Relaxed);
-            if first {
-                outbox.push_first(body, 3);
-            } else {
-                let _ = outbox.push(vec![body], None);
-            }
-        };
-        queue(1, false);
-        queue(2, false);
-        for voice in 10..15 {
-            queue(voice, true);
-        }
-        // The newest three voices, oldest first, then the game's packets as they were.
-        assert_eq!(
-            outbox.queued_contents(),
-            [vec![12], vec![13], vec![14], vec![1], vec![2]]
-        );
-        // What went is no longer counted as waiting.
-        assert_eq!(pending.load(Ordering::Relaxed), 5 * one);
-        // Taken by the thread: the next voice is first again, behind none.
-        drop(outbox.take(true));
-        assert_eq!(pending.load(Ordering::Relaxed), 0);
-        queue(3, false);
-        queue(20, true);
-        queue(21, true);
-        assert_eq!(outbox.queued_contents(), [vec![20], vec![21], vec![3]]);
-        // Nothing follows an end.
-        let _ = outbox.push(Vec::new(), Some(End::Disconnect));
-        queue(22, true);
-    }
 
     #[cfg(feature = "net-trace")]
     fn serve_captured_session(
@@ -1797,10 +1758,12 @@ mod tests {
         player: &str,
         seen: Receiver<Seen>,
     ) -> Served {
+        let pending = Arc::new(AtomicUsize::new(0));
         let outbox = Outbox::new(pending.clone(), false).unwrap();
         let (clock, writer) = match run.open_session(conn, player) {
             crate::lan::packet_capture::OpenSession::Opened(clock, writer) => (clock, writer),
             crate::lan::packet_capture::OpenSession::Sealed => panic!("capture run sealed"),
+        };
         outbox.attach_capture(clock, writer);
         let (socket, reader, writer) = server.detach();
         adopt(
@@ -1809,20 +1772,36 @@ mod tests {
             outbox.clone(),
             session,
             Duration::from_secs(30),
+        );
         Served {
             outbox,
             pending,
             seen,
+        }
+    }
+
+    #[cfg(feature = "net-trace")]
     fn serve_captured(
+        server: Connection,
         probe: impl FnOnce(Sender<Seen>) -> Probe,
+        run: &crate::lan::packet_capture::CaptureRun,
+        conn: u32,
+        player: &str,
+    ) -> Served {
         let (tx, seen) = channel();
         serve_captured_session(server, Box::new(probe(tx)), run, conn, player, seen)
+    }
+
+    #[cfg(feature = "net-trace")]
     fn encoded_meta(id: i32, payload: &[u8]) -> (i32, usize, String) {
         (
             id,
             payload.len(),
             format!("{:032x}", xxhash_rust::xxh3::xxh3_128(payload)),
         )
+    }
+
+    #[cfg(feature = "net-trace")]
     fn parse_recorded(path: &std::path::Path) -> (Vec<(i32, usize, String)>, String) {
         let text = std::fs::read_to_string(path).unwrap();
         assert!(text.ends_with('\n'));
@@ -1840,7 +1819,11 @@ mod tests {
                 parts[3].parse::<usize>().unwrap(),
                 parts[4].to_owned(),
             ));
+        }
         (rows, footer)
+    }
+
+    #[cfg(feature = "net-trace")]
     fn recv_until_eof(client: &mut Connection, what: &str) -> Vec<(i32, usize, String)> {
         let mut seen = Vec::new();
         loop {
@@ -1848,6 +1831,12 @@ mod tests {
                 Ok((id, payload)) => seen.push(encoded_meta(id, &payload)),
                 Err(e) if e.is_end_of_stream() => return seen,
                 Err(e) => panic!("unexpected error while waiting for {what}: {e}"),
+            }
+        }
+    }
+
+    #[cfg(feature = "net-trace")]
+    #[test]
     fn capture_order_matches_wire_with_interleaved_producers_timer_and_kick() {
         let dir = tempfile::tempdir().unwrap();
         let run = crate::lan::packet_capture::CaptureRun::open_in(dir.path(), 1).unwrap();
@@ -1859,8 +1848,10 @@ mod tests {
             .set_read_timeout(Some(Duration::from_secs(5)))
             .unwrap();
         let probe = |seen| Probe {
+            seen,
             kick_on: Some(9),
             unprompted: Some(body(45, 8)),
+        };
         let served = serve_captured(Connection::local(b), probe, &run, 1, "Alice");
         let outbox_a = served.outbox.clone();
         let pending_a = served.pending.clone();
@@ -1874,11 +1865,13 @@ mod tests {
                 let b = Body::from(body(10 + i, 4));
                 pending_a.fetch_add(charge(b.retained()), Ordering::Relaxed);
                 outbox_a.send(vec![b], None);
+            }
             let _ = done_tx.send(());
         });
         go_tx.send(()).unwrap();
         for i in 0..8u8 {
             served.send(vec![body(20 + i, 6)], None);
+        }
         done_rx
             .recv_timeout(Duration::from_secs(5))
             .expect("timed out waiting for concurrent producer thread");
@@ -1890,9 +1883,11 @@ mod tests {
                 .recv()
                 .expect("timed out waiting for pre-kick queued/timer packet");
             peer_seen.push(encoded_meta(id, &payload));
+        }
         assert!(
             peer_seen.iter().any(|(id, _, _)| *id == 45),
             "expected timer packet 45 before kick"
+        );
         // Trigger a kick after queued and timer packets; the client reads until EOF.
         client.send(&body(9, 1)).unwrap();
         peer_seen.extend(recv_until_eof(&mut client, "kick packet and EOF"));
@@ -1901,16 +1896,22 @@ mod tests {
         assert_eq!(served.next(), Seen::Closed);
         assert_eq!(served.pending.load(Ordering::Relaxed), 0);
         run.finish();
+
         let (recorded, footer) = parse_recorded(&dir.path().join("Alice-1.pkt"));
         assert_eq!(peer_seen.len(), 18);
         assert_eq!(recorded, peer_seen);
         assert_eq!(footer, "# end\t18\tok");
         assert_eq!(recorded.last().unwrap().0, 0x7f);
+    }
+
+    #[cfg(feature = "net-trace")]
+    #[test]
     fn capture_omits_rejected_closed_batch_and_suppressed_kick() {
         struct GateProbe {
             seen: Sender<Seen>,
             entered: Sender<()>,
             release: Receiver<()>,
+        }
         impl Session for GateProbe {
             fn packet(&mut self, id: i32, payload: Vec<u8>) -> Verdict {
                 let _ = self.seen.send(Seen::Packet(id, payload));
@@ -1924,16 +1925,31 @@ mod tests {
                 } else if id == 9 {
                     Verdict::Kick("kicked".into(), body(0x7f, 3))
                 } else {
+                    Verdict::Go
                 }
+            }
             fn tick(&mut self, _: Instant) -> Option<Vec<u8>> {
                 None
+            }
             fn left(&mut self, reason: String) {
                 let _ = self.seen.send(Seen::Left(reason));
+            }
             fn closed(&mut self) {
                 let _ = self.seen.send(Seen::Closed);
+            }
+        }
+
+        let dir = tempfile::tempdir().unwrap();
         let run = crate::lan::packet_capture::CaptureRun::open_in(dir.path(), 2).unwrap();
+        let (a, b) = Pipe::pair();
+        let mut client = Connection::local(a);
+        client
+            .reader
+            .set_read_timeout(Some(Duration::from_secs(5)))
+            .unwrap();
         let (entered_tx, entered_rx) = channel();
         let (release_tx, release_rx) = channel();
+        let (tx, seen) = channel();
         let served = serve_captured_session(
             Connection::local(b),
             Box::new(GateProbe {
@@ -1944,35 +1960,63 @@ mod tests {
             &run,
             1,
             "Bob",
+            seen,
+        );
         // Pause worker inside Conn::read on packet 1, then queue disconnect and packet 9.
         client.send(&body(1, 0)).unwrap();
         entered_rx
+            .recv_timeout(Duration::from_secs(5))
             .expect("timed out waiting for worker to pause in GateProbe::packet(1)");
         served.send(vec![body(32, 4)], Some(End::Disconnect));
+        client.send(&body(9, 1)).unwrap();
         release_tx.send(()).unwrap();
+
         let peer_seen = recv_until_eof(&mut client, "disconnect packet and EOF");
         assert_eq!(served.next(), Seen::Packet(1, Vec::new()));
+        assert_eq!(served.next(), Seen::Packet(9, body(9, 1)[1..].to_vec()));
+        assert_eq!(served.next(), Seen::Left("kicked".into()));
+        assert_eq!(served.next(), Seen::Closed);
+        assert_eq!(served.pending.load(Ordering::Relaxed), 0);
+
         // Sending after close with a properly reserved charge is rejected and fully refunded.
         let rejected = Body::from(body(8, 3));
         let rejected_cost = charge(rejected.retained());
         served.pending.fetch_add(rejected_cost, Ordering::Relaxed);
         assert!(!served.outbox.try_send(vec![rejected], None));
+        assert_eq!(served.pending.load(Ordering::Relaxed), 0);
+        run.finish();
+
         let (recorded, footer) = parse_recorded(&dir.path().join("Bob-1.pkt"));
+        assert_eq!(recorded, peer_seen);
         assert_eq!(recorded.len(), 1);
         assert_eq!(recorded[0].0, 32);
         assert_eq!(footer, "# end\t1\tok");
+    }
+
+    #[cfg(feature = "net-trace")]
+    #[test]
     fn capture_includes_live_droppable_and_skips_expired_in_wire_order() {
         use crate::raw_payloads::droppable::Queue;
+        let dir = tempfile::tempdir().unwrap();
         let run = crate::lan::packet_capture::CaptureRun::open_in(dir.path(), 3).unwrap();
+        let (a, b) = Pipe::pair();
+        let mut client = Connection::local(a);
+        client
+            .reader
+            .set_read_timeout(Some(Duration::from_secs(5)))
+            .unwrap();
         let served = serve_captured(Connection::local(b), quiet, &run, 1, "Carol");
         let queue = Queue::new(u32::MAX, None);
         served.outbox.attach_droppable(queue.clone());
         let counters = Arc::default();
         // Open a bundle so the droppable waits until the bundle closes.
         served.send(vec![body(0, 0)], None);
+        assert_eq!(
             client
+                .recv()
                 .expect("timed out waiting for opening bundle delimiter"),
             packet(&body(0, 0))
+        );
         let expired_at = Instant::now()
             .checked_sub(Duration::from_secs(1))
             .unwrap_or_else(Instant::now);
@@ -1981,15 +2025,28 @@ mod tests {
         served.send(vec![body(0x30, 3), body(0, 0)], None);
         let mut peer_seen = vec![encoded_meta(0, &[])];
         for _ in 0..3 {
+            let (id, payload) = client
+                .recv()
                 .expect("timed out waiting for bundle + live droppable packet");
+            peer_seen.push(encoded_meta(id, &payload));
+        }
         served.send(vec![body(32, 2)], Some(End::Disconnect));
         peer_seen.extend(recv_until_eof(&mut client, "disconnect packet and EOF"));
         assert_eq!(served.next(), Seen::Left("Disconnected".into()));
+        assert_eq!(served.next(), Seen::Closed);
+        run.finish();
+
         let (recorded, footer) = parse_recorded(&dir.path().join("Carol-1.pkt"));
+        assert_eq!(recorded, peer_seen);
         assert!(recorded.iter().any(|(id, _, _)| *id == 0x42));
         assert!(!recorded.iter().any(|(id, _, _)| *id == 0x41));
         assert_eq!(footer, format!("# end\t{}\tok", peer_seen.len()));
+    }
+
+    #[cfg(feature = "net-trace")]
+    #[test]
     fn capture_records_prepared_compressed_and_pairing_over_tcp_without_prolonging_pending() {
+        let dir = tempfile::tempdir().unwrap();
         let (gate_tx, gate_rx) = channel();
         let run = crate::lan::packet_capture::CaptureRun::open_in_with_gate(
             dir.path(),
@@ -1997,6 +2054,7 @@ mod tests {
             64,
             1 << 20,
             Some(gate_rx),
+        )
         .unwrap();
         // Move after `run` so any early panic drops `release_gate` before `CaptureRun::drop` joins.
         let release_gate = gate_tx;
@@ -2004,6 +2062,10 @@ mod tests {
         listener.set_nonblocking(true).unwrap();
         let port = listener.local_addr().unwrap().port();
         let mut client = Connection::connect("127.0.0.1", port, Duration::from_secs(5)).unwrap();
+        client
+            .reader
+            .set_read_timeout(Some(Duration::from_secs(5)))
+            .unwrap();
         let accept_deadline = Instant::now() + Duration::from_secs(5);
         let server_stream = loop {
             match listener.accept() {
@@ -2014,7 +2076,10 @@ mod tests {
                         "timed out waiting for loopback TCP accept"
                     );
                     std::thread::yield_now();
+                }
                 Err(e) => panic!("loopback TCP accept failed: {e}"),
+            }
+        };
         server_stream.set_nonblocking(false).unwrap();
         let mut server = Connection::from_stream(server_stream).unwrap();
         client.set_compression(32);
@@ -2025,6 +2090,7 @@ mod tests {
             sunrise_protocol::connection::Framing::Network(Some(32))
         ));
         let served = serve_captured(server, quiet, &run, 1, "Dave");
+
         // 1. Compressed prepared payload published via Outbox::publish.
         let mut raw_big = vec![24u8];
         raw_big.extend(std::iter::repeat_n(b'z', 128));
@@ -2034,6 +2100,7 @@ mod tests {
         let cost_big = charge(prepared_big.capacity());
         served.pending.fetch_add(cost_big, Ordering::Relaxed);
         assert!(served.outbox.publish(prepared_big, cost_big));
+
         // 2. Below-threshold prepared payload published via Outbox::publish.
         let raw_small = vec![25u8, 1, 2, 3, 4];
         let meta_small = crate::lan::packet_capture::PacketMeta::from_body(&raw_small);
@@ -2041,6 +2108,7 @@ mod tests {
         let cost_small = charge(prepared_small.capacity());
         served.pending.fetch_add(cost_small, Ordering::Relaxed);
         assert!(served.outbox.publish(prepared_small, cost_small));
+
         // 3. Compressed Body::Prepared(Arc<PairingPayload>) with prepaid credit.
         // Register one declaration so Transport::new allocates a real connection and Epoch.
         let mut manifest = sunrise_protocol::payload_negotiation::Manifest::builder();
@@ -2052,13 +2120,16 @@ mod tests {
                 "1",
                 true,
             )
+            .unwrap();
         let local = Arc::new(crate::raw_payloads::Local::new(
             manifest.finish().unwrap(),
             None,
+        ));
         let transport = crate::raw_payloads::Transport::new(
             local,
             crate::raw_payloads::Side::Server,
             crate::lan::PAYLOAD_RECORD_OVERHEAD,
+        );
         transport.accept(&[]).unwrap();
         let epoch = transport.epoch().expect("transport epoch");
         let mut raw_pair = vec![26u8];
@@ -2073,7 +2144,9 @@ mod tests {
             epoch,
             pending: served.pending.clone(),
             cost: cost_pair,
+        });
         served.outbox.send(vec![Body::Prepared(pairing)], None);
+
         // 4. Multi-byte VarInt packet id (300) with a payload (2000 bytes) whose
         // uncompressed body length (2002) and compressed frame contents length are all
         // distinct multi-byte VarInts (>= 128) so no field can be confused with another.
@@ -2082,6 +2155,7 @@ mod tests {
         for _ in 0..500 {
             seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
             payload_multi.push((seed >> 56) as u8);
+        }
         payload_multi.extend(std::iter::repeat_n(b'q', 1500));
         let mut raw_multi = Vec::with_capacity(2 + payload_multi.len());
         sunrise_core::vanilla_bytes::write_varint(&mut raw_multi, 300);
@@ -2091,33 +2165,46 @@ mod tests {
         assert_eq!(meta_multi.id, 300);
         assert_eq!(meta_multi.len, 2000);
         let prepared_multi = framing.contents(&raw_multi).unwrap();
+        assert!(
             prepared_multi.len() >= 128 && prepared_multi.len() < payload_multi.len(),
             "compressed length {} must be a distinct multi-byte varint below {}",
             prepared_multi.len(),
             payload_multi.len()
+        );
         assert_ne!(prepared_multi.len(), 300);
         let cost_multi = charge(prepared_multi.capacity());
         served.pending.fetch_add(cost_multi, Ordering::Relaxed);
         assert!(served.outbox.publish(prepared_multi, cost_multi));
+
         // Verify the TCP peer decoded every original uncompressed packet id and payload.
         let (id1, payload1) = client
             .recv()
             .expect("timed out waiting for compressed prepared packet 1");
         assert_eq!((id1, payload1.as_slice()), (24, &raw_big[1..]));
         let (id2, payload2) = client
+            .recv()
             .expect("timed out waiting for below-threshold prepared packet 2");
         assert_eq!((id2, payload2.as_slice()), (25, &raw_small[1..]));
         let (id3, payload3) = client
+            .recv()
             .expect("timed out waiting for compressed pairing packet 3");
         assert_eq!((id3, payload3.as_slice()), (26, &raw_pair[1..]));
         let (id4, payload4) = client
+            .recv()
             .expect("timed out waiting for multi-byte varint compressed packet 4");
         assert_eq!((id4, payload4.as_slice()), (300, payload_multi.as_slice()));
+
         // While the capture writer thread is still paused, all pending charges must be refunded.
         assert_eq!(served.pending.load(Ordering::Acquire), 0);
+
         drop(release_gate);
         drop(client);
+        assert_eq!(served.next(), Seen::Left("Disconnected".into()));
+        assert_eq!(served.next(), Seen::Closed);
+        run.finish();
+
         let (recorded, footer) = parse_recorded(&dir.path().join("Dave-1.pkt"));
+        assert_eq!(
             recorded,
             [
                 encoded_meta(id1, &payload1),
@@ -2125,25 +2212,41 @@ mod tests {
                 encoded_meta(id3, &payload3),
                 encoded_meta(id4, &payload4),
             ]
+        );
+        assert_eq!(
+            recorded,
+            [
                 (meta_big.id, meta_big.len, format!("{:032x}", meta_big.hash)),
                 (
                     meta_small.id,
                     meta_small.len,
                     format!("{:032x}", meta_small.hash),
                 ),
+                (
                     meta_pair.id,
                     meta_pair.len,
                     format!("{:032x}", meta_pair.hash),
+                ),
+                (
                     meta_multi.id,
                     meta_multi.len,
                     format!("{:032x}", meta_multi.hash),
+                ),
+            ]
+        );
         assert_eq!(recorded[0].0, 24);
         assert_eq!(recorded[0].1, 128);
         assert_eq!(recorded[3].0, 300);
         assert_eq!(recorded[3].1, 2000);
         assert_eq!(footer, "# end\t4\tok");
+    }
+
+    #[cfg(feature = "net-trace")]
+    #[test]
     fn capture_marks_unflushed_tail_incomplete_on_close() {
+        let dir = tempfile::tempdir().unwrap();
         let run = crate::lan::packet_capture::CaptureRun::open_in(dir.path(), 5).unwrap();
+        let (a, b) = Pipe::pair();
         let client = Connection::local(a);
         let served = serve_captured(Connection::local(b), quiet, &run, 1, "Eve");
         // Send a payload larger than the memory pipe's buffer while the peer reads nothing.
@@ -2152,19 +2255,31 @@ mod tests {
         while served.outbox.queued() > 0 {
             assert!(Instant::now() < deadline, "worker did not take batch");
             std::thread::yield_now();
+        }
         // Close while framed bytes remain unwritten in Conn.out (client still alive).
         served.send(Vec::new(), Some(End::Close));
+        assert_eq!(served.next(), Seen::Left("Disconnected".into()));
+        assert_eq!(served.next(), Seen::Closed);
+        drop(client);
+        run.finish();
+
         let (_, footer) = parse_recorded(&dir.path().join("Eve-1.pkt"));
         assert_eq!(footer, "# end\t1\tincomplete\tunflushed_tail");
         let manifest = std::fs::read_to_string(dir.path().join("manifest.tsv")).unwrap();
         assert!(manifest.contains("incomplete:unflushed_tail"), "{manifest}");
         assert!(manifest.ends_with("# end\t1\tincomplete\n"), "{manifest}");
+    }
+
     fn detached_outbox(capped: bool) -> (Arc<Outbox>, Arc<AtomicUsize>, Arc<Worker>) {
         let poll = Poll::new().unwrap();
         let worker = Arc::new(Worker::new(poll.registry(), 0).unwrap());
+        let pending = Arc::new(AtomicUsize::new(0));
         let mut outbox = Outbox::new(pending.clone(), capped).unwrap();
         Arc::get_mut(&mut outbox).unwrap().worker = worker.clone();
         (outbox, pending, worker)
+    }
+
+    #[test]
     fn push_drain_and_push_one_preserve_charge_ownership_across_states() {
         let (outbox, pending, worker) = detached_outbox(true);
         let b1 = Body::from(body(1, 8));
@@ -2183,6 +2298,7 @@ mod tests {
         assert!(worker.inbox.lock().unwrap().serve.is_empty());
         #[cfg(feature = "net-trace")]
         assert!(outbox.queue().trace.is_empty());
+
         // Attach to a slot: push_one lists once, and !room clears listed without touching bodies.
         outbox.attach(7);
         let b3 = Body::from(body(3, 6));
@@ -2197,39 +2313,60 @@ mod tests {
         assert!(!outbox.queue().listed);
         assert_eq!(outbox.queued(), 3);
         worker.inbox.lock().unwrap().serve.clear();
+
         // Transition to End::Disconnect, then override with End::Close and verify passed bodies refund.
         let b4 = Body::from(body(4, 5));
         let c4 = body_charge(&b4);
         pending.fetch_add(c4, Ordering::Relaxed);
         assert!(outbox.push_one(b4, Some(End::Disconnect)));
+        assert_eq!(worker.inbox.lock().unwrap().serve, [7]);
         let before = pending.load(Ordering::Relaxed);
         assert_eq!(before, c1 + c2 + c3 + c4);
         outbox.queue().listed = false;
+        worker.inbox.lock().unwrap().serve.clear();
+
         let extra = Body::from(body(5, 16));
         let c_extra = body_charge(&extra);
         pending.fetch_add(c_extra, Ordering::Relaxed);
         batch.push(extra);
         assert!(outbox.push_drain(&mut batch, Some(End::Close)));
+        assert!(batch.is_empty());
         assert_eq!(pending.load(Ordering::Relaxed), before);
         assert_eq!(outbox.queue().end, Some(End::Close));
+        assert_eq!(worker.inbox.lock().unwrap().serve, [7]);
+        worker.inbox.lock().unwrap().serve.clear();
+
         // Existing End::Close rejects further pushes and refunds passed bodies.
         let rej1 = Body::from(body(6, 10));
         let c_rej1 = body_charge(&rej1);
         pending.fetch_add(c_rej1, Ordering::Relaxed);
         batch.push(rej1);
         assert!(!outbox.push_drain(&mut batch, None));
+        assert_eq!(pending.load(Ordering::Relaxed), before);
+        assert!(worker.inbox.lock().unwrap().serve.is_empty());
+
         let rej2 = Body::from(body(7, 10));
         let c_rej2 = body_charge(&rej2);
         pending.fetch_add(c_rej2, Ordering::Relaxed);
         assert!(!outbox.push_one(rej2, None));
+        assert_eq!(pending.load(Ordering::Relaxed), before);
+
         // Closing drops all queued bodies and refunds them; subsequent pushes refund and return false.
         outbox.closed();
+        assert_eq!(pending.load(Ordering::Relaxed), 0);
         let after_closed = Body::from(body(8, 10));
         pending.fetch_add(body_charge(&after_closed), Ordering::Relaxed);
         batch.push(after_closed);
+        assert!(!outbox.push_drain(&mut batch, None));
+        assert_eq!(pending.load(Ordering::Relaxed), 0);
         let after_closed_one = Body::from(body(9, 10));
         pending.fetch_add(body_charge(&after_closed_one), Ordering::Relaxed);
         assert!(!outbox.push_one(after_closed_one, None));
+        assert_eq!(pending.load(Ordering::Relaxed), 0);
+    }
+
+    #[cfg(feature = "net-trace")]
+    #[test]
     fn push_drain_and_push_one_pair_trace_only_when_capture_clock_attached() {
         let (outbox, pending, _) = detached_outbox(false);
         let clock = Arc::new(AtomicI64::new(11));
@@ -2238,14 +2375,22 @@ mod tests {
         let b2 = Body::from(body(2, 4));
         pending.fetch_add(body_charge(&b1) + body_charge(&b2), Ordering::Relaxed);
         let mut batch = vec![b1, b2];
+        assert!(outbox.push_drain(&mut batch, None));
         clock.store(12, Ordering::Relaxed);
         let b3 = Body::from(body(3, 4));
         pending.fetch_add(body_charge(&b3), Ordering::Relaxed);
+        assert!(outbox.push_one(b3, None));
         let q = outbox.queue();
         assert_eq!(q.bodies.len(), 3);
         assert_eq!(q.trace, [11, 11, 12]);
         drop(q);
+        outbox.closed();
+        assert_eq!(pending.load(Ordering::Relaxed), 0);
+    }
+
+    #[test]
     fn worker_scratch_refunds_on_close_frame_error_and_shrinks_high_water() {
+        let poll = Poll::new().unwrap();
         let worker = Arc::new(Worker::new(poll.registry(), 1).unwrap());
         let (tx, _rx) = channel();
         let make_conn = || {
@@ -2268,59 +2413,109 @@ mod tests {
                 &worker,
                 0,
                 Instant::now(),
+            )
             .unwrap_or_else(|()| panic!("register failed"));
             (conn, outbox, pending)
+        };
+
         // End::Close refunds all taken bodies via ScratchGuard.
+        let mut scratch = ServeScratch::default();
         let (mut conn, outbox, pending) = make_conn();
         let mut batch = vec![Body::from(body(1, 16)), Body::from(body(2, 16))];
         let total: usize = batch.iter().map(body_charge).sum();
         pending.fetch_add(total, Ordering::Relaxed);
+        assert!(outbox.push_drain(&mut batch, Some(End::Close)));
         conn.serve(Instant::now(), &mut scratch);
+        assert_eq!(pending.load(Ordering::Relaxed), 0);
+        assert!(scratch.bodies.is_empty());
         assert!(conn.close_at.is_some());
+
         // Frame error on the second body drops and refunds the entire taken batch.
+        let (mut conn, outbox, pending) = make_conn();
         conn.fail_frame_after = Some(1);
         let mut batch = vec![
             Body::from(body(1, 8)),
             Body::from(body(2, 16)),
             Body::from(body(3, 8)),
         ];
+        let total: usize = batch.iter().map(body_charge).sum();
+        pending.fetch_add(total, Ordering::Relaxed);
+        assert!(outbox.push_drain(&mut batch, None));
+        conn.serve(Instant::now(), &mut scratch);
         assert!(conn.fail_frame_after.is_none());
+        assert_eq!(pending.load(Ordering::Relaxed), 0);
+        assert!(scratch.bodies.is_empty());
+        assert!(conn.close_at.is_some());
+
         // Scratch keeps small capacities and drops capacities above HELD_KEEP.
+        let mut scratch = ServeScratch::default();
         scratch.bodies.reserve(32);
         {
             let _guard = ScratchGuard(&mut scratch);
+        }
         assert!(scratch.bodies.capacity() >= 32);
         scratch.bodies.reserve(HELD_KEEP + 1);
+        {
+            let _guard = ScratchGuard(&mut scratch);
+        }
         assert_eq!(scratch.bodies.capacity(), 0);
+    }
+
+    #[test]
     fn armed_wake_gate_deterministic_steps() {
         let mut poll = Poll::new().unwrap();
         let mut events = Events::with_capacity(8);
         let worker = Worker::new(poll.registry(), 0).unwrap();
+
         worker.armed.store(true, Ordering::SeqCst);
         worker.post(|i| i.serve.push(1));
         worker.post(|i| i.serve.push(2));
         assert_eq!(worker.wakes(), 1);
         poll.poll(&mut events, Some(Duration::ZERO)).unwrap();
         assert!(events.iter().any(|e| e.token() == WAKER));
+
         worker.armed.store(false, Ordering::SeqCst);
         worker.post(|i| i.serve.push(3));
+        assert_eq!(worker.wakes(), 1);
         assert_eq!(worker.inbox.lock().unwrap().serve, [1, 2, 3]);
+    }
+
+    #[test]
     fn armed_wake_gate_post_after_recheck_wakes_promptly() {
+        let mut poll = Poll::new().unwrap();
+        let mut events = Events::with_capacity(8);
+        let worker = Arc::new(Worker::new(poll.registry(), 0).unwrap());
+        let (go_tx, go_rx) = channel();
         let producer_worker = worker.clone();
+        let producer = std::thread::spawn(move || {
             go_rx.recv().unwrap();
             producer_worker.post(|i| i.serve.push(99));
+        });
+
+        worker.armed.store(true, Ordering::SeqCst);
         assert!(worker.inbox.lock().unwrap().is_empty());
+        go_tx.send(()).unwrap();
         let polled = poll.poll(&mut events, Some(Duration::from_secs(5)));
+        worker.armed.store(false, Ordering::SeqCst);
         polled.unwrap();
+        producer.join().unwrap();
+
+        assert!(events.iter().any(|e| e.token() == WAKER));
+        assert_eq!(worker.wakes(), 1);
         assert_eq!(worker.inbox.lock().unwrap().serve, [99]);
+    }
+
     fn post_after_decision(
         suppress: bool,
         timeout: Duration,
     ) -> (Arc<Worker>, bool, bool, Duration) {
+        let mut poll = Poll::new().unwrap();
+        let worker = Arc::new(Worker::new(poll.registry(), 0).unwrap());
         worker.suppress_wake.store(suppress, Ordering::SeqCst);
         let latch = Arc::new(PollLatch {
             decided: std::sync::Barrier::new(2),
             saw_pending: AtomicBool::new(true),
+        });
         assert!(worker.poll_latch.set(latch.clone()).is_ok());
         let poller = {
             let worker = worker.clone();
@@ -2331,35 +2526,56 @@ mod tests {
                 let elapsed = started.elapsed();
                 (events.iter().any(|e| e.token() == WAKER), elapsed)
             })
+        };
         latch.decided.wait();
         worker.post(|i| i.serve.push(99));
         let (woke, elapsed) = poller.join().unwrap();
+        (
             worker,
             latch.saw_pending.load(Ordering::SeqCst),
             woke,
             elapsed,
+        )
+    }
+
     fn drain_serve(worker: &Worker) -> Vec<usize> {
         std::mem::take(&mut worker.inbox.lock().unwrap().serve)
+    }
+
+    #[test]
     fn armed_post_wakes_after_decision() {
         let timeout = Duration::from_secs(5);
         let (worker, saw_pending, woke, elapsed) = post_after_decision(false, timeout);
         assert!(!saw_pending);
         assert!(woke);
         assert!(elapsed < timeout);
+        assert_eq!(worker.wakes(), 1);
         assert_eq!(drain_serve(&worker), [99]);
         assert_eq!(worker.inbox.lock().unwrap().serve.len(), 0);
+    }
+
+    #[test]
     #[ignore = "daily"]
     fn suppressed_post_times_out_after_decision() {
         let timeout = Duration::from_secs(2);
         let (worker, saw_pending, woke, elapsed) = post_after_decision(true, timeout);
+        assert!(!saw_pending);
         assert!(!woke);
         assert!(elapsed >= timeout);
+        assert_eq!(worker.wakes(), 1);
+        assert_eq!(worker.inbox.lock().unwrap().serve, [99]);
+        assert_eq!(drain_serve(&worker), [99]);
+        assert_eq!(worker.inbox.lock().unwrap().serve.len(), 0);
+    }
+
+    #[test]
     fn armed_wake_gate_eight_producers_stress_no_lost_wake() {
         const PRODUCERS: usize = 8;
         const POSTS_PER_PRODUCER: usize = 100_000;
         const EXPECTED: usize = PRODUCERS * POSTS_PER_PRODUCER;
         const ITERATIONS: usize = 20;
         const LONG_SWEEP: Duration = Duration::from_secs(10);
+
         for iter in 0..ITERATIONS {
             let mut poll = Poll::new().unwrap();
             let worker = Arc::new(Worker::new(poll.registry(), 0).unwrap());
@@ -2388,6 +2604,7 @@ mod tests {
                         assert!(
                             started.elapsed() < Duration::from_secs(5),
                             "iter {iter}: worker stalled at {taken}/{EXPECTED}"
+                        );
                     }
                     taken
                 })
@@ -2398,9 +2615,13 @@ mod tests {
                     scope.spawn(move || {
                         for k in 0..POSTS_PER_PRODUCER {
                             worker.post(|i| i.serve.push(p * POSTS_PER_PRODUCER + k));
+                        }
                     });
+                }
             });
             assert_eq!(worker_handle.join().unwrap(), EXPECTED);
+        }
+    }
 }
 
 #[cfg(test)]

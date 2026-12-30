@@ -558,7 +558,7 @@ fn run(
     let path = data.join(functions::FILE);
     let index_text = fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
     let (build, index): (_, functions::FunctionIndex) =
-        point_shape::build_data::read(functions::FILE, &index_text)
+        mod_surface::build_data::read(functions::FILE, &index_text)
             .map_err(|e| format!("{}: {e}", path.display()))?;
     let index = index
         .checked()

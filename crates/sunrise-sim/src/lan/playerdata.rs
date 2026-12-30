@@ -582,10 +582,6 @@ fn read_player_file(file: &Path) -> Option<Tag> {
     read_dat(file).or_else(|| read_dat(&file.with_extension("dat_old")))
 }
 
-fn modified(file: &Path) -> Option<std::time::SystemTime> {
-    std::fs::metadata(file).and_then(|m| m.modified()).ok()
-}
-
 /// Starling: the names guests came with, and the UUIDs they were saved under
 /// (`players/sunrise_names.json`, beside `data`, which holds only the `.dat` files).
 fn names_file(world: &Path) -> PathBuf {

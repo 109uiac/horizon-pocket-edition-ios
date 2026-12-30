@@ -302,6 +302,7 @@ pub struct TouchControls {
     /// under a finger. Kept in step with `TouchUi::recording_hidden` at the two taps that
     /// change it; not saved, so a fresh start shows the buttons again.
     pub recording_hidden: bool,
+}
 
 impl Default for TouchControls {
     fn default() -> Self {
@@ -349,7 +350,7 @@ impl Default for TouchControls {
             last_marker: None,
             last_sneak_tap: None,
             sprint_latched: false,
-                voice_available: false,
+            voice_available: false,
             voice_menu_available: false,
             voice_muted: true,
             zoom_available: false,
@@ -377,7 +378,8 @@ impl Default for TouchControls {
             menu_cluster: [0.0; 4],
             menu_mirror: None,
             recording_hidden: false,
-}
+        }
+    }
 }
 
 impl TouchControls {

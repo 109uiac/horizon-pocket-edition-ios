@@ -24,6 +24,7 @@ semver = { version = "1", features = ["serde"] }
 toml = "1.1.6"
 log = "0.4"
 png = "0.18"
+wasmparser = "0.261"
 # Registry page links and screenshots, not needed to load a mod in the game.
 url = { version = "2", optional = true }
 zune-jpeg = { version = "0.4", default-features = false, features = ["std"], optional = true }

@@ -352,6 +352,16 @@ impl Macros {
             .collect()
     }
 
+    /// Every feature Sunrise has, as `IRIS_FEATURE_<name>`: what `shaders.properties` itself
+    /// is read with (`properties_macros`). Iris defines a feature it has there whether the
+    /// pack lists it as optional, as required or not at all, while its programs see only
+    /// the ones `define_features` answers.
+    pub fn define_every_feature(&mut self) {
+        for feature in FEATURES {
+            self.define(format!("{FEATURE_MACRO}{feature}"), "1");
+        }
+    }
+
     /// Defines `IRIS_FEATURE_<NAME>` as `1` for each flag Sunrise has with these macros' device
     /// (`supported`: one of [`FEATURES`], or [`PER_BUFFER_BLENDING`] where the device draws it)
     /// that `properties` lists in `iris.features.optional` (spec 3.2) or

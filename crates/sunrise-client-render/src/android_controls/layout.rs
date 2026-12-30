@@ -424,6 +424,7 @@ impl PressMode {
             Self::Single => "Mode: Single",
     /// The label's colour (as the other colours here, red in the low byte); 0 is the theme's.
     /// An imported Zalith layout keeps its buttons' own (`contentColor`).
+    #[serde(default)]
     pub text_color: u32,
 }
 impl Placement {

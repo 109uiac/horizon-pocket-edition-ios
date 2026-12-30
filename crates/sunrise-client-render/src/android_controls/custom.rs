@@ -511,9 +511,11 @@ impl TouchControls {
                     }
                 }
             }
+        }
         self.custom_events.push((key, false));
         for extra in extra_tokens {
             self.custom_events.push((extra, false));
+        }
     }
     /// What a moving finger presses by sliding onto custom button `index`: its key and extra
     /// keys, when the button has Swipe on, a key, and no other finger or latch holds that key.
@@ -888,22 +890,47 @@ fn drawer_motion_ends_at_saved_geometry() {
         assert_eq!(end, original);
     fn a_held_finger_slides_onto_the_next_swipeable_button() {
         // #1173: a hotbar slot + Use button beside the next, both with Swipe on.
+        let mut t = TouchControls::default();
+        t.viewport(1920, 1080);
         let mode = t.settings.mode.index();
         for (i, key) in ["key.keyboard.4", "key.keyboard.5", "key.keyboard.6"]
             .into_iter()
             .enumerate()
         {
+            let mut btn = CustomButton::new(key.into(), i);
             btn.set_event_slot(1, "key.mouse.right".into());
             btn.layouts[mode].swipeable = i < 2;
+            t.settings.custom_buttons.push(btn);
+        }
         let [a, b, c] = [0, 1, 2].map(|i| t.custom_placement(i).center);
+        t.update(1, a, true, false);
+        assert_eq!(
+            t.key_events(),
+            [
                 ("key.keyboard.4".into(), true),
                 ("key.mouse.right".into(), true)
+            ]
+        );
+        t.update(1, b, false, false);
+        assert_eq!(
+            t.key_events(),
+            [
                 ("key.keyboard.4".into(), false),
                 ("key.mouse.right".into(), false),
                 ("key.keyboard.5".into(), true),
+                ("key.mouse.right".into(), true)
+            ]
+        );
         // Onto a button without Swipe the finger keeps the one it holds.
         t.update(1, c, false, false);
+        assert!(t.key_events().is_empty());
         t.update(1, c, false, true);
+        assert_eq!(
+            t.key_events(),
+            [
                 ("key.keyboard.5".into(), false),
                 ("key.mouse.right".into(), false)
+            ]
+        );
+    }
 }

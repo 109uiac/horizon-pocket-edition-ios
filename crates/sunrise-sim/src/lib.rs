@@ -22,7 +22,6 @@ pub mod startup_clock;
 // Starling (pocket): release identity and the native-mod build service, carried
 // from the old client (game/pocket/whats_new.rs and native_builds_ios.rs read them).
 pub mod catalog_page;
-pub mod ios_releases;
 pub mod mod_builds;
 
 pub use sunrise_assets::resource_source;

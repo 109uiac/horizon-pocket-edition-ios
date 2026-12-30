@@ -463,7 +463,7 @@ impl ClientGame<'_> {
                         drop(card);
                         let url = format!(
                             "https://github.com/{}",
-                            sunrise_sim::ios_releases::REPOSITORY
+                            sunrise_client::ios_releases::REPOSITORY
                         );
                         if !horizon_gamecontroller::open_url(&url) {
                             log::warn!("Could not open Starling iOS GitHub");

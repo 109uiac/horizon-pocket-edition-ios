@@ -2051,7 +2051,7 @@ pub fn back_attachment_base(
     m: &Mob,
     alpha: f32,
     camera: glam::DVec3,
-    data: &MobData,
+    data: &ClientMobData,
 ) -> glam::Mat4 {
     use glam::Mat4;
     let base = base_transform(m, alpha, camera);

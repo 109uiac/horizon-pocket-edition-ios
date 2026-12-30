@@ -209,9 +209,11 @@ def fetch(index, out, ids):
         raise SystemExit("Conflicting hand animations: " + ", ".join(sorted(hands)))
     if len(ids) > MAX_MODS:
         raise SystemExit(f"{len(ids)} mods: at most {MAX_MODS} go in one build")
-    local = REPO / "mods/horizon"
+    local = REPO / "mods/sunrise"
+    # mods/sunrise/catalog.json: the bundles committed in this repo. "bundle" are the
+    # catalog packages shipped as files; "existing" the older-format ones (wrench & co).
     pinned = {m["id"]: m for m in json.loads((local / "catalog.json").read_text())
-              if m["route"] == "bundle"}
+              if m.get("route") in ("bundle", "existing") and "id" in m}
     for mod in ids:
         try:
             if not ID.match(mod):
@@ -240,8 +242,8 @@ def fetch(index, out, ids):
                 archive = local / file["file"]
                 version = file
                 project = {}
-                if archive.stat().st_size != file["size"] or hashlib.sha256(archive.read_bytes()).hexdigest() != file["sha256"]:
-                    raise Refused("local bundle differs from mods/horizon/catalog.json")
+                if archive.stat().st_size != int(file["size"]) or hashlib.sha256(archive.read_bytes()).hexdigest() != file["sha256"]:
+                    raise Refused("local bundle differs from mods/sunrise/catalog.json")
                 entries = read_bundle(archive, mod)
             else:
                 if mod not in registry:
@@ -266,7 +268,7 @@ def fetch(index, out, ids):
                 "id": mod,
                 "version": version["version"],
                 "name": project.get("name", mod),
-                "from": file["url"] if mod == "punchy" else ("mods/horizon" if mod in pinned else "registry"),
+                "from": file["url"] if mod == "punchy" else ("mods/sunrise" if mod in pinned else "registry"),
                 "sha256": file["sha256"],
             })
         except Refused as e:

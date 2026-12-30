@@ -9,7 +9,7 @@ import ios_native_mods as legacy
 import ios_native_sdk as sdk
 
 ROOT = Path(__file__).resolve().parents[1]
-MIRROR = ROOT / 'mods/horizon'
+MIRROR = ROOT / 'mods/sunrise'
 IOS = ROOT / 'packaging/ios'
 
 

@@ -30,7 +30,7 @@ def check():
     pairs = re.findall(r'\("(\w+)",\s*"([\d.]+)"\s*,', table)
     assert len(pairs) == len(set(pairs))
     for name, version in pairs:
-        archive = ROOT / 'mods/horizon' / f'{name}-{version}.hnmod'
+        archive = ROOT / 'mods/sunrise' / f'{name}-{version}.hnmod'
         if not archive.exists():
             archive = ROOT / 'packaging/ios/older-bundles' / archive.name
         if not archive.exists():

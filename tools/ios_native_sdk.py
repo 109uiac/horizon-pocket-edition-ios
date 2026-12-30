@@ -564,7 +564,7 @@ def content(index: Path, report: Path) -> None:
 
 def package_bytes(index: Path, mod_id: str, version: str) -> bytes:
     # Only the committed catalog can name a local file, never the remote index.
-    local = ROOT / "mods/horizon"
+    local = ROOT / "mods/sunrise"
     for entry in json.loads((local / "catalog.json").read_text()):
         if entry["route"] != "sdk" or (entry["id"], entry["version"]) != (mod_id, version):
             continue

@@ -103,7 +103,7 @@ class CommunityTests(unittest.TestCase):
     def test_shared_catalog(self):
         import json
         from tools import ios_native_mods
-        folder = Path(__file__).resolve().parents[1] / 'mods/horizon'
+        folder = Path(__file__).resolve().parents[1] / 'mods/sunrise'
         projects = json.loads((folder / 'community.json').read_text())['projects']
         by_id = {p['id']: p for p in projects}
         self.assertEqual(len(by_id), len(projects))

@@ -204,13 +204,13 @@ def main():
     vietnamese = json.loads(VIETNAMESE.read_text(encoding='utf-8')) if VIETNAMESE.is_file() else {}
     projects = []
     BUNDLES.mkdir(parents=True, exist_ok=True)
-    local = {m['id']: m for m in json.loads(Path('mods/horizon/catalog.json').read_text())
+    local = {m['id']: m for m in json.loads(Path('mods/sunrise/catalog.json').read_text())
              if m['route'] == 'bundle'}
     for mod, want in sorted(listed.items()):
         version = want['version']
         if mod in local:
             entry = local[mod]
-            path = Path('mods/horizon') / entry['file']
+            path = Path('mods/sunrise') / entry['file']
             data = path.read_bytes()
             if entry['version'] != version or hashlib.sha256(data).hexdigest() != entry['sha256']:
                 raise SystemExit(f'older_catalog: wrong local archive for {mod}')

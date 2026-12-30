@@ -482,7 +482,7 @@ pub fn install_registration_data(
     // own game.
     let names = match registration_registry_names(root) {
         Ok(names) => names,
-        Err(_) if sunrise_client::PHONE && !root.join("sunrise-resources.json").is_file() => {
+        Err(_) if cfg!(any(target_os = "android", target_os = "ios")) && !root.join("sunrise-resources.json").is_file() => {
             BTreeMap::new()
         }
         Err(e) => return Err(e),
@@ -1607,15 +1607,6 @@ pub(in crate::game) fn register_block_entity_types(
     }
     keep_or_install(types);
     Ok(())
-}
-
-/// The block entity types are set once per process, as the mods' mob effects are: a resource
-/// reload (a shader pack switched on, say) builds the table again, and when the mods in force
-/// then make a different one the game goes on with the one it started with.
-fn install_block_entity_types(types: sunrise_client::block_entity_types::BlockEntityTypes) {
-    if !sunrise_client::block_entity_types::install_or_keep(types) {
-        log::warn!("Sunrise: the mods' block entity types changed; restart the game to use them");
-    }
 }
 
 /// Starling: the table is installed once per process. A later build that differs (a resource

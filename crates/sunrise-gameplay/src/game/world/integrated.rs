@@ -891,7 +891,7 @@ impl crate::game::ServerGame<'_> {
         match pending {
             Publish::Open(listener, settings) => {
                 match host.hub.lan.listen_on(listener, true) {
-                    Ok(_) => host.hub.lan.shared.voice.set_on(true),
+                    Ok(_) => {}, // TODO(sunrise-sync): LAN voice hosting is not ported yet.
                     Err(e) => log::error!("Sunrise: Open to LAN: {e}"),
                 }
                 host.settings = settings;
@@ -903,11 +903,8 @@ impl crate::game::ServerGame<'_> {
             }
             Publish::Close => {
                 host.hub.lan.stop_listening();
-                host.hub
-                    .lan
-                    .shared
-                    .voice
-                    .set_on(sunrise_client::lan::voice::wanted());
+                // TODO(sunrise-sync): restore voice.set_on(lan::voice::wanted()) here
+                // once LAN voice hosting (horizon-voice) is ported.
                 log::info!(
                     "Unpublishing integrated server (was on port {})",
                     host.settings.port

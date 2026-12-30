@@ -424,6 +424,7 @@ pub fn start_client_game<'a>(
         (profile.perf, profile.gpu, profile.spans_were_on) = capture.handoff();
         profile.started_by = sunrise_perf_format::v1::Trigger::Benchmark;
         profile.env_tried = true;
+    }
     if let Some(scenario) = game.options.benchmark.clone() {
         let control = game
             .control

@@ -1136,6 +1136,15 @@ struct Tree {
 /// name. A target's file and verdict come from the index, and its text is checked against it
 /// before it is copied: the source is never walked. Every target that can't be copied is refused
 /// by name; the crate is returned only when none is.
+/// The patch crate that mirrors `source_crate`: `krate` itself for the game crate, and
+/// `krate_<crate>` for a lower one (`sunrise_patch_client_lib` for `sunrise_client_lib`).
+pub fn patch_crate(krate: &str, source_crate: &str) -> String {
+    match source_crate {
+        "sunrise_client" => krate.to_owned(),
+        other => format!("{krate}_{}", other.trim_start_matches("sunrise_")),
+    }
+}
+
 pub fn generate(
     root: &Path,
     krate: &str,

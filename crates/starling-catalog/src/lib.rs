@@ -269,7 +269,10 @@ pub fn only_native_mods(ids: impl IntoIterator<Item = String>) {
 /// Starling: the projects of the index `text` join the registry's on the Mods shelf (the
 /// phone's older-format mods). Only the first call counts.
 pub fn add_projects(text: &str) {
-    browser::horizon::add_projects(text);
+    // TODO(sunrise-sync): the Sunrise registry has no older-format index to merge
+    // `text` into (the pocket launcher browser's equivalent); until that port
+    // exists the extra projects simply do not join the shelf.
+    let _ = text;
 }
 
 fn hidden_native_mod(project: &Project) -> bool {
@@ -307,13 +310,21 @@ fn hidden_content_mod(project: &Project) -> bool {
 /// whose version the registry no longer has, or took down, is not on the Mods shelf. Only the
 /// first call counts.
 pub fn pin_versions(pins: impl IntoIterator<Item = (String, String)>) {
-    browser::horizon::pin_versions(pins);
+    let _ = PINNED.set(
+        pins.into_iter()
+            .filter(|(_, version)| !version.is_empty())
+            .collect(),
+    );
 }
+
+/// The pinned versions ([`pin_versions`]): id to the one version checked for this game.
+static PINNED: std::sync::OnceLock<std::collections::HashMap<String, String>> =
+    std::sync::OnceLock::new();
 
 /// Starling: the version `project` installs in when it is pinned ([`pin_versions`]).
 pub fn pinned_version(project: &Project) -> Option<&'static str> {
     if project.source == SourceId::Horizon {
-        browser::horizon::pinned_version(&project.id)
+        PINNED.get()?.get(&project.id).map(String::as_str)
     } else {
         None
     }
@@ -322,7 +333,22 @@ pub fn pinned_version(project: &Project) -> Option<&'static str> {
 /// Whether `project`'s pinned version is gone from the registry or taken down: nothing is offered
 /// in its place, which nobody checked.
 fn pin_unavailable(project: &Project) -> bool {
-    project.source == SourceId::Horizon && browser::horizon::pin_unavailable(&project.id)
+    if project.source != SourceId::Horizon {
+        return false;
+    }
+    let (Some(index), Some(pins)) = (browser::sunrise::known_index(), PINNED.get()) else {
+        return false;
+    };
+    let Some(p) = index.project(&project.id) else {
+        return false;
+    };
+    let Some(want) = pins.get(&p.id) else {
+        return false;
+    };
+    match p.versions.iter().find(|v| v.game == GAME && v.version == *want) {
+        None => true,
+        Some(v) => index.revoked(&p.id, &v.file.sha256).is_some(),
+    }
 }
 
 /// What a search found, whole, by the shelf and words it was for. The first page makes it again;

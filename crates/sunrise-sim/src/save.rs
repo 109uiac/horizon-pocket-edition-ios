@@ -216,7 +216,7 @@ pub mod write_count {
     }
 }
 
-pub(crate) fn put(tag: &mut Tag, key: &str, value: Tag) {
+pub fn put(tag: &mut Tag, key: &str, value: Tag) {
     if let Tag::Compound(map) = tag {
         map.insert(key.into(), value);
     }

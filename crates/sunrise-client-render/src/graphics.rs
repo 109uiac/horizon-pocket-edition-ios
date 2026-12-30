@@ -88,6 +88,61 @@ fn nits_setting(nits: u32) -> u32 {
 }
 
 /// Simple-level presets. `Custom` leaves every option as the player set it.
+/// RAM budget (Performance graphics): what the game's memory caches keep to. Auto reads the
+/// device's RAM (4 GB or less is Low, 6 or less Standard, more High); the budgets set the
+/// texture and upload budgets, the worker threads and the far terrain.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum RamBudget {
+    #[default]
+    Auto,
+    Low,
+    Standard,
+    High,
+}
+impl RamBudget {
+    pub const ALL: [RamBudget; 4] = [
+        RamBudget::Auto,
+        RamBudget::Low,
+        RamBudget::Standard,
+        RamBudget::High,
+    ];
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Auto => "auto",
+            Self::Low => "low",
+            Self::Standard => "standard",
+            Self::High => "high",
+        }
+    }
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Auto => "Auto",
+            Self::Low => "Low",
+            Self::Standard => "Standard",
+            Self::High => "High",
+        }
+    }
+    fn parse(s: &str) -> Self {
+        Self::ALL
+            .into_iter()
+            .find(|b| b.name() == s)
+            .unwrap_or_default()
+    }
+    /// What Auto means on this device: Low at 4 GB or less, Standard at 6 or less, High
+    /// above; Standard where the RAM is not known.
+    pub fn resolved(self) -> Self {
+        if self != Self::Auto {
+            return self;
+        }
+        match crate::system_stats::device_ram() {
+            Some(ram) if ram <= 4 << 30 => Self::Low,
+            Some(ram) if ram <= 6 << 30 => Self::Standard,
+            Some(_) => Self::High,
+            None => Self::Standard,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum Preset {
     /// Every saving on, over the lowest settings (`preset::table`).
@@ -835,6 +890,10 @@ pub struct Graphics {
     /// Dynamic Resolution: below 100%, `resolution_scale` is the floor, and the scale rises
     /// toward 100% while the GPU keeps `target_fps` (`crate::dynamic_resolution`). Off by default.
     pub dynamic_resolution: bool,
+    /// RAM budget (Performance graphics): what the memory caches keep to.
+    pub ram_budget: RamBudget,
+    /// The Jetsam guard (iOS): shed quality as memory headroom sinks instead of being ended.
+    pub jetsam_guard: bool,
     /// The frame rate Dynamic Resolution keeps (30..=240).
     pub target_fps: u32,
     /// FXAA over the world.
@@ -1003,6 +1062,8 @@ impl Default for Graphics {
             parallel_tick: ParallelTickMode::Off,
             resolution_scale: 100,
             dynamic_resolution: false,
+            ram_budget: RamBudget::Auto,
+            jetsam_guard: true,
             target_fps: 60,
             fxaa: false,
             taa: false,
@@ -1249,6 +1310,8 @@ impl Graphics {
                 "workers" => g.workers = number(g.workers).min(64),
                 "resolutionScale" => g.resolution_scale = number(g.resolution_scale).clamp(25, 200),
                 "dynamicResolution" => g.dynamic_resolution = flag(g.dynamic_resolution),
+                "ramBudget" => g.ram_budget = RamBudget::parse(value),
+                "jetsamGuard" => g.jetsam_guard = flag(g.jetsam_guard),
                 "targetFps" => g.target_fps = number(g.target_fps).clamp(30, 240),
                 "fxaa" => g.fxaa = flag(g.fxaa),
                 "taa" => g.taa = flag(g.taa),
@@ -1335,7 +1398,7 @@ impl Graphics {
     }
     pub fn serialize(&self) -> String {
         let mut text = format!(
-            "preset:{}\nlodDistance:{}\nfarDetail:{}\ncaveCulling:{}\nentityCulling:{}\nentityCullingPrecheck:{}\nparticleCulling:{}\nleafCulling:{}\nopaqueIce:{}\nblockEntityCacheShulkerBoxes:{}\nblockEntityCacheSigns:{}\nblockEntityCacheDecoratedPots:{}\nblockEntityCacheBells:{}\nblockEntityCacheChests:{}\nblockEntityCacheBanners:{}\nblockEntityCacheCopperGolemStatues:{}\nchunkUpdates:{}\nuploadBudgetKiB:{}\ntextureBudgetMiB:{}\nsky:{}\nfog:{}\nweather:{}\nanimatedTextures:{}\nditherCutoutMips:{}\npresentMode:{}\nframePacing:{}\nworkers:{}\nresolutionScale:{}\ndynamicResolution:{}\ntargetFps:{}\nfxaa:{}\ntaa:{}\nupscaling:{}\nupscalingSharpness:{}\nscreenshotQuality:{}\nframeGeneration:{}\nhdr:{}\nhdrPaperWhite:{}\nhdrPeak:{}\nhdrBlackLevel:{}\nhdrUiNits:{}\nhdrLighting:{}\nbatteryMode:{}\nshadowCache:{}\ngraphicsApi:{}\npickedShaderPack:{}\nshadersProfile:{}\nbatchTranslucent:{}\nhdrSmoothGradients:{}\ngpuCullingMode:{}\ngpuCulling:{}\ngpuCullingWritten:{}\nparallelTick:{}\nrayTracing:{}\n",
+            "preset:{}\nlodDistance:{}\nfarDetail:{}\ncaveCulling:{}\nentityCulling:{}\nentityCullingPrecheck:{}\nparticleCulling:{}\nleafCulling:{}\nopaqueIce:{}\nblockEntityCacheShulkerBoxes:{}\nblockEntityCacheSigns:{}\nblockEntityCacheDecoratedPots:{}\nblockEntityCacheBells:{}\nblockEntityCacheChests:{}\nblockEntityCacheBanners:{}\nblockEntityCacheCopperGolemStatues:{}\nchunkUpdates:{}\nuploadBudgetKiB:{}\ntextureBudgetMiB:{}\nsky:{}\nfog:{}\nweather:{}\nanimatedTextures:{}\nditherCutoutMips:{}\npresentMode:{}\nframePacing:{}\nworkers:{}\nresolutionScale:{}\ndynamicResolution:{}\ntargetFps:{}\nfxaa:{}\ntaa:{}\nupscaling:{}\nupscalingSharpness:{}\nscreenshotQuality:{}\nframeGeneration:{}\nhdr:{}\nhdrPaperWhite:{}\nhdrPeak:{}\nhdrBlackLevel:{}\nhdrUiNits:{}\nhdrLighting:{}\nbatteryMode:{}\nshadowCache:{}\ngraphicsApi:{}\npickedShaderPack:{}\nshadersProfile:{}\nbatchTranslucent:{}\nhdrSmoothGradients:{}\ngpuCullingMode:{}\ngpuCulling:{}\ngpuCullingWritten:{}\nparallelTick:{}\nrayTracing:{}\nramBudget:{}\njetsamGuard:{}\n",
             self.preset.name(),
             self.lod_distance,
             self.far_detail.name(),
@@ -1393,6 +1456,8 @@ impl Graphics {
             self.gpu_culling.key(),
             self.parallel_tick.name(),
             bool_text(self.ray_tracing),
+            self.ram_budget.name(),
+            bool_text(self.jetsam_guard),
         );
         if let Some(driver) = &self.hdr_failed_start {
             text += &format!("hdrFailedStart:{driver}\n");
@@ -1780,6 +1845,8 @@ mod tests {
             parallel_tick: ParallelTickMode::Auto,
             resolution_scale: 75,
             dynamic_resolution: false,
+            ram_budget: RamBudget::Auto,
+            jetsam_guard: true,
             target_fps: 60,
             fxaa: true,
             taa: true,

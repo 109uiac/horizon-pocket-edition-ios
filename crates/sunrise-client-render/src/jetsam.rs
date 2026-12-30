@@ -40,7 +40,7 @@ pub fn level_for(headroom: u64, floors: [u64; 3]) -> u8 {
 /// On small iPhones avoid several consecutive chunk reloads when a large
 /// view is selected with little room left. Never raise a lower user setting.
 pub fn limit_small_view(s: &mut Settings, ram: Option<u64>, room: Option<u64>) -> bool {
-    if !s.horizon.jetsam_guard
+    if !s.sunrise.jetsam_guard
         || !ram.is_some_and(|n| n > 0 && n <= 4_u64 << 30)
         || !room.is_some_and(|n| n < 768_u64 << 20)
     {
@@ -48,20 +48,20 @@ pub fn limit_small_view(s: &mut Settings, ram: Option<u64>, room: Option<u64>) -
     }
     let view = s.render_distance.min(6);
     let simulation = s.simulation_distance.min(4);
-    let scale = s.horizon.resolution_scale.min(65);
+    let scale = s.sunrise.resolution_scale.min(65);
     if (view, simulation, scale)
         == (
             s.render_distance,
             s.simulation_distance,
-            s.horizon.resolution_scale,
+            s.sunrise.resolution_scale,
         )
     {
         return false;
     }
     s.render_distance = view;
     s.simulation_distance = simulation;
-    s.horizon.resolution_scale = scale;
-    s.horizon.preset = crate::graphics::Preset::Custom;
+    s.sunrise.resolution_scale = scale;
+    s.sunrise.preset = crate::graphics::Preset::Custom;
     true
 }
 
@@ -70,7 +70,7 @@ pub fn limit_small_view(s: &mut Settings, ram: Option<u64>, room: Option<u64>) -
 /// afterwards (`apply_settings`); the preset no longer describes them, so it reads Custom.
 /// Returns what went, for the chat; None when there is nothing left to shed.
 pub fn shed_step(s: &mut Settings) -> Option<String> {
-    let g = &mut s.horizon;
+    let g = &mut s.sunrise;
     g.preset = crate::graphics::Preset::Custom;
     if g.resolution_scale > 75 {
         g.resolution_scale = 75;
@@ -141,17 +141,17 @@ mod tests {
         let mut s = Settings::default();
         s.render_distance = 19;
         s.simulation_distance = 2;
-        s.horizon.resolution_scale = 100;
+        s.sunrise.resolution_scale = 100;
         let ram = Some(4_u64 << 30);
         let room = Some(453_u64 << 20);
-        s.horizon.jetsam_guard = false;
+        s.sunrise.jetsam_guard = false;
         assert!(!limit_small_view(&mut s, ram, room));
-        s.horizon.jetsam_guard = true;
+        s.sunrise.jetsam_guard = true;
         assert!(!limit_small_view(&mut s, Some(6_u64 << 30), room));
         assert!(!limit_small_view(&mut s, ram, Some(768_u64 << 20)));
         assert!(limit_small_view(&mut s, ram, room));
         assert_eq!((s.render_distance, s.simulation_distance), (6, 2));
-        assert_eq!(s.horizon.resolution_scale, 65);
+        assert_eq!(s.sunrise.resolution_scale, 65);
         assert!(!limit_small_view(&mut s, ram, room));
     }
 
@@ -171,12 +171,12 @@ mod tests {
     #[test]
     fn shed_steps_go_from_resolution_to_distance_to_particles() {
         let mut s = Settings::default();
-        s.horizon.resolution_scale = 100;
+        s.sunrise.resolution_scale = 100;
         s.render_distance = 12;
         s.simulation_distance = 8;
         assert_eq!(shed_step(&mut s).as_deref(), Some("resolution 75%"));
-        assert_eq!(s.horizon.resolution_scale, 75);
-        assert!(s.horizon.dynamic_resolution);
+        assert_eq!(s.sunrise.resolution_scale, 75);
+        assert!(s.sunrise.dynamic_resolution);
         assert_eq!(shed_step(&mut s).as_deref(), Some("view distance 10"));
         assert_eq!((s.render_distance, s.simulation_distance), (10, 7));
         assert_eq!(shed_step(&mut s).as_deref(), Some("view distance 8"));
@@ -188,6 +188,6 @@ mod tests {
             Some("minimal particles, no clouds")
         );
         assert_eq!(shed_step(&mut s), None);
-        assert_eq!(s.horizon.preset, crate::graphics::Preset::Custom);
+        assert_eq!(s.sunrise.preset, crate::graphics::Preset::Custom);
     }
 }

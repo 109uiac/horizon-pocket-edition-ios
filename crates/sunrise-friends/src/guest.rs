@@ -117,7 +117,6 @@ pub struct Tunnel {
     /// the tunnel path yet, so this stays false until that port lands.
     pub tunneled: bool,
     /// Whether the direct stream is UDP (QUIC), found only after TCP found none.
-    /// Sunrise's join is TCP for now, so this stays false likewise.
     pub udp: bool,
 }
 
@@ -283,13 +282,17 @@ fn join_relay(config: &GuestConfig, relay_url: &str, code: &Code) -> Result<Tunn
         port,
         candidates,
         Box::new(move |tx, deadline, stop| direct::accept(listeners, session, deadline, stop, tx)),
+        (!matches!(config.path, PathMode::RelayOnly)).then(|| crate::udp::Options {
+            stun: config.stun.clone(),
+            loopback: observed.is_some_and(|o| o.ip().is_loopback()),
+        }),
     )
     .map_err(|e| JoinError::Failed(e.to_string()))?;
     Ok(Tunnel {
         secure: settled.secure,
         direct: settled.direct,
         tunneled: false,
-        udp: false,
+        udp: settled.udp,
     })
 }
 

@@ -315,7 +315,6 @@ fn label_around(
         right,
         top,
         bottom,
-        ((top + bottom - 9.0) / 2.0).floor() + 1.0,
         crate::hud_overlays::now_ms(),
         u32::MAX,
     );

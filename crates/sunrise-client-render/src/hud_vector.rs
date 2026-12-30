@@ -207,6 +207,7 @@ impl<'a> Pen<'a> {
             color: pack(v.c),
             depth: 0.0,
             glint_uv: [0.0; 2],
+            light: 0,
             text: 0,
         }
     }

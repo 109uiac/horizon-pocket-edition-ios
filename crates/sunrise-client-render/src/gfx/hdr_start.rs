@@ -59,7 +59,7 @@ impl Renderer {
     /// shader pack's (`drop_pack_marker`), for a clean exit: only a crash may leave them.
     pub fn drop_hdr_marker(&mut self) {
         self.remove_hdr_marker();
-        self.drop_pack_marker();
+        // TODO(sunrise-sync): Sunrise's renderer has no pack marker to drop.
     }
 
     fn remove_hdr_marker(&mut self) {

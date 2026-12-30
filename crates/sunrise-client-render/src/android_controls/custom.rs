@@ -206,16 +206,7 @@ pub fn choices(raw_keys: bool) -> Vec<(String, String)> {
     }
 }
 impl TouchControls {
-    /// A press and its release for each of `tokens`, in the same frame: the game holds the
-    /// release back to the next tick when both came in one (`android_custom_token_edge`).
-    pub(super) fn pulse(&mut self, tokens: &[String]) {
-        for token in tokens {
-            self.custom_events.push((token.clone(), true));
-        }
-        for token in tokens {
-            self.custom_events.push((token.clone(), false));
-        }
-    }
+
     pub(super) fn inventory_token(control: Control) -> Option<&'static str> {
         match control {
             Control::Sneak => Some("key.keyboard.left.shift"),

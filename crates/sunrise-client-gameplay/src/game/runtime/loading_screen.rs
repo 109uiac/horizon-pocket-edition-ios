@@ -139,6 +139,8 @@ pub struct Loading {
     /// its renderer needs the window's surface (one asked for meanwhile, as a screen recorder's
     /// prompt over the app, ended the start).
     pub suspended: bool,
+    /// One start's early title (iOS): whether it may draw while loading.
+    pub early: super::early_title::EarlyTitle,
     pub error: Option<Box<dyn std::error::Error>>,
 }
 /// How long the handoff waits for the first title frame before building the

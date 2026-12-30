@@ -160,6 +160,7 @@ impl ClientGame<'_> {
                     self.client.audio.0.fade_mod_sound(instance, volume, ticks)
                 }
                 Change::Move { position } => self.client.audio.0.move_mod_sound(instance, position),
+                Change::Position(at) => self.client.audio.0.move_mod_sound(instance, at),
                 Change::Pitch { pitch } => self.client.audio.0.set_mod_sound_pitch(instance, pitch),
             }
             if change.stops() {

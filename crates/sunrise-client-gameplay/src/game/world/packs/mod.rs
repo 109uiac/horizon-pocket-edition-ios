@@ -1084,10 +1084,7 @@ pub(in crate::game) const RELOAD_LINES: [&str; 4] = [
     "Preparing resources",
     "Loading assets",
     "Loading pack tables",
-    "Textures / mipmaps",
-    "Entity models",
     "Applying resources",
-    "Ready",
 ];
 /// Whether a reload asked for now waits: for the world's resources, or for
 /// the reload already under its overlay (`Minecraft.reloadResourcePacks`

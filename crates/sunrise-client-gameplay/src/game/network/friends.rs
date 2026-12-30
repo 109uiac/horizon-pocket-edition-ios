@@ -302,6 +302,7 @@ impl ClientGame<'_> {
                     );
                 }
             }
+            Action::Voice => self.voice_page_show(),
             Action::Copy => self.friends_copy(),
             Action::Stop => self.friends_stop(lp),
             // The system browser, as the folder buttons open their folders.

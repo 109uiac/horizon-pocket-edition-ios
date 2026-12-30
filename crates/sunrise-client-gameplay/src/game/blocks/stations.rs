@@ -1656,7 +1656,7 @@ impl crate::game::ClientGame<'_> {
             }
         }
         if cfg!(target_os = "ios")
-            && self.settings.extras.local_tools & ios_tools::ENCHANTMENTHINTS != 0
+            && self.client.settings.extras.local_tools & sunrise_client_render::extras::local::ENCHANTMENTHINTS != 0
             && shown
             && !nested
         {

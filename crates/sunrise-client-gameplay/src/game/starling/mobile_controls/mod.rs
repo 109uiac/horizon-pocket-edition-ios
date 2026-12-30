@@ -590,7 +590,7 @@ impl ClientGame<'_> {
         }
         self.client.mobile.loaded = true;
         self.client.mobile.controls.local_sprint = cfg!(target_os = "ios")
-            && self.client.settings.extras.local_tools & ios_tools::TOGGLE_SPRINT != 0;
+            && self.client.settings.extras.local_tools & sunrise_client_render::extras::local::TOGGLE_SPRINT != 0;
         self.input_used(self.client.input_mode);
         if let Some(w) = &self.client.window.0 {
             sunrise_client::android_control_theme::set_android_dpi(w.scale_factor() as f32);
@@ -661,7 +661,7 @@ impl ClientGame<'_> {
                     self.load_language(&saved.language);
                 }
                 self.client.mobile.controls.local_sprint =
-                    self.client.settings.extras.local_tools & ios_tools::TOGGLE_SPRINT != 0;
+                    self.client.settings.extras.local_tools & sunrise_client_render::extras::local::TOGGLE_SPRINT != 0;
                 // Play can resume an existing game. Discover new content and invalidate
                 // deleted/replaced live files before comparing the saved selection.
                 self.start_mods();
@@ -793,7 +793,7 @@ impl ClientGame<'_> {
         // in the app, and there while one is on.
         use super::mod_keys::{ADD_WAYPOINT, PUSH_TO_TALK, VOICE_MENU, VOICE_MUTE, ZOOM};
         let local_zoom =
-            cfg!(target_os = "ios") && self.client.settings.extras.local_tools & ios_tools::ZOOM != 0;
+            cfg!(target_os = "ios") && self.client.settings.extras.local_tools & sunrise_client_render::extras::local::ZOOM != 0;
         let zoom_mod = (
             local_zoom || self.mod_button_built(&ZOOM),
             local_zoom || self.mod_button_ready(&ZOOM),

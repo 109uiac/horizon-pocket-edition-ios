@@ -120,12 +120,12 @@ impl crate::game::ClientGame<'_> {
             return;
         }
         // Avoid sorting 1,200 frame samples and formatting the HUD every frame.
-        let mask = self.settings.sunrise.stats_mask;
+        let mask = self.client.settings.sunrise.stats_mask;
         let now = Instant::now();
-        if self.stats_overlay.sampled.is_none_or(|(at, previous)| {
+        if self.client.stats_overlay.sampled.is_none_or(|(at, previous)| {
             previous != mask || now.duration_since(at) >= Duration::from_millis(250)
         }) {
-            let lines = self.stats_view().selected_lines(mask);
+            let lines = self.stats_view(lp).lines();
             #[cfg(target_os = "ios")]
             let lines = {
                 let mut panel = lines;
@@ -135,7 +135,7 @@ impl crate::game::ClientGame<'_> {
                     (-1.0, 0)
                 };
                 if cpu >= 0.0 && cores > 0 {
-                    if let Some((at, before)) = self.stats_overlay.cpu_sample.replace((now, cpu)) {
+                    if let Some((at, before)) = self.client.stats_overlay.cpu_sample.replace((now, cpu)) {
                         let elapsed = now.duration_since(at).as_secs_f64();
                         if mask & 2 != 0 && elapsed > 0.05 && cpu >= before {
                             let usage =
@@ -168,14 +168,14 @@ impl crate::game::ClientGame<'_> {
                 }
                 panel
             };
-            self.stats_overlay.panel = lines;
-            self.stats_overlay.sampled = Some((now, mask));
+            self.client.stats_overlay.panel = lines;
+            self.client.stats_overlay.sampled = Some((now, mask));
         }
-        let mut ui = Ui::new(&self.gui.atlas, batch, (-1.0, -1.0));
+        let mut ui = Ui::new(&self.client.gui.atlas, batch, (-1.0, -1.0));
         StatsView::styled(
             &mut ui,
-            &self.stats_overlay.panel,
-            &self.settings.sunrise.stats_style,
+            &self.client.stats_overlay.panel,
+            &self.client.settings.sunrise.stats_style,
         );
         ui.finish();
     }

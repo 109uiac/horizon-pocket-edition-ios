@@ -1382,7 +1382,7 @@ impl ClientGame<'_> {
     }
 
     /// Opens voice chat's page of the Friends screen.
-    pub(super) fn voice_page_show(&mut self) {
+    pub(in crate::game) fn voice_page_show(&mut self) {
         self.client.voice.page = true;
         self.client.voice.held = None;
         self.client.voice.first = 0;

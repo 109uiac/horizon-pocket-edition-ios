@@ -64,6 +64,7 @@ impl Action {
             Self::Stop => 2,
             Self::Help => 3,
             Self::Done => 4,
+            Self::Voice => 5,
         }
     }
 
@@ -74,6 +75,7 @@ impl Action {
             2 => Some(Self::Stop),
             3 => Some(Self::Help),
             4 => Some(Self::Done),
+            5 => Some(Self::Voice),
             _ => None,
         }
     }

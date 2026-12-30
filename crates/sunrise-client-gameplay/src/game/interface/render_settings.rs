@@ -451,6 +451,7 @@ impl ClientGame<'_> {
             10000
         };
         let due = !self
+            .client
             .jetsam
             .last_step
             .is_some_and(|at| now - at < std::time::Duration::from_millis(delay_ms));

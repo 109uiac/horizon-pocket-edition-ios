@@ -831,8 +831,9 @@ impl crate::game::ClientGame<'_> {
                     // here (`refresh_old_native_pages`, native_compat.rs).
                     // Starling: every code mod's page with its config files' values or its
                     // On switch, so each has settings (auto_settings.rs).
+                    #[cfg(all(feature = "client", any(target_os = "android", target_os = "ios")))]
                     self.auto_settings_all();
-                    self.ui.options.layout_changed();
+                    self.client.chat_ui.options.layout_changed();
                 }
                 Event::ModToggled(i) => self.mod_toggled(i),
                 Event::NativeGame(act) => self.native_game_button(act),

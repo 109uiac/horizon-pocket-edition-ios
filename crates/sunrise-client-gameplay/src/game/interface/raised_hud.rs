@@ -11,7 +11,7 @@
 use crate::game::ClientGame;
 use sunrise_client::hud::{Blend, HudBatch};
 use sunrise_client::raised::{self, Look};
-use sunrise_gameplay_common::game::interface::chat_common::RaisedArea;
+use sunrise_gameplay_common::game::chat_common::RaisedArea;
 
 /// What is drawn between `begin` and `finish` is moved by `finish`.
 pub(super) struct HudShift {

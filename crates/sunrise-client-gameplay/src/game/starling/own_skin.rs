@@ -498,11 +498,11 @@ impl crate::game::ClientGame<'_> {
     /// column where the player stands on its right, at the same height. None off the title's
     /// main page, under the options or the credits, and where the screen leaves it no room.
     pub(in crate::game) fn title_catalog_layout(&self) -> Option<[f32; 3]> {
-        let hidden = matches!(self.screen, super::Screen::Options | super::Screen::Win);
+        let hidden = matches!(self.client.screen, super::Screen::Options | super::Screen::Win);
         if !cfg!(target_os = "ios") || !self.title_main() || hidden {
             return None;
         }
-        let r = self.renderer.as_ref()?;
+        let r = self.client.renderer.as_ref()?;
         let b = self.interface_batch([r.config.width, r.config.height]);
         let room = (b.width.ceil() / 2.0).floor() - 100.0;
         let x = ((room - BUTTON_WIDTH) / 2.0).floor();
@@ -520,7 +520,7 @@ impl crate::game::ClientGame<'_> {
     pub(in crate::game) fn press_title_catalog(&mut self) {
         #[cfg(target_os = "ios")]
         if !self.catalog_open() {
-            self.audio.play_button_click();
+            self.client.audio.0.play_button_click();
             self.open_catalog();
         }
     }
@@ -530,9 +530,9 @@ impl crate::game::ClientGame<'_> {
         let Some([x, y, w]) = self.title_catalog_layout() else {
             return;
         };
-        let hover = ui::hovered(self.cursor, x, y, w, 20.0);
+        let hover = ui::hovered(self.client.cursor, x, y, w, 20.0);
         let label = Text::literal("Catalog");
-        ui::button(batch, &self.gui.atlas, x, y, w, 20.0, &label, true, hover);
+        ui::button(batch, &self.client.gui.atlas, x, y, w, 20.0, &label, true, hover);
     }
 
     /// Where the title screen shows its player in a GUI `w` by `h`, once it is drawn there; None

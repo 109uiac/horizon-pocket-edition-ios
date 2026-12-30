@@ -227,10 +227,14 @@ impl ClientGame<'_> {
             return false;
         }
         self.change_mod_sound(sound, Change::Move { position })
+    }
     /// Changes the base pitch of the same instance; the sound engine computes the final pitch.
     pub(in crate::game) fn sound_set_pitch(&self, sound: SoundRef, pitch: f32) -> bool {
         if !pitch.is_finite() {
+            return false;
+        }
         self.change_mod_sound(sound, Change::Pitch { pitch })
+    }
     fn change_mod_sound(&self, sound: SoundRef, change: Change) -> bool {
         match self.sound_state(sound) {
             Some(SoundState::Waiting | SoundState::Playing) => {

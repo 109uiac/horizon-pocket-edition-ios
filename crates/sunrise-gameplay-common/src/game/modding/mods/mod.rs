@@ -1624,6 +1624,9 @@ fn install_block_entity_types(types: sunrise_client::block_entity_types::BlockEn
 fn keep_or_install(types: sunrise_game_data::block_entity_types::BlockEntityTypes) {
     if let Err(error) = sunrise_game_data::block_entity_types::install(types) {
         log::warn!("Sunrise: {error}; keeping the block entity types in use until a restart");
+    }
+}
+
 /// Manifest identity for the configuration-phase mod check.
 pub(in crate::game) fn announced_entry(
     id: &str,

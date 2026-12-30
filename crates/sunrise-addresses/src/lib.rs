@@ -71,7 +71,6 @@ pub const SDK_RELEASE_LIST: &str =
 /// Sunrise's mod registry file mirror (`dl.playsunrise.dev/mods/`), where published `.hmod`s,
 /// resource packs and data packs without a direct GitHub release asset are served by SHA-256.
 pub const MOD_MIRROR_FILES: &str = "https://dl.playsunrise.dev/mods/";
-    "https://api.github.com/repos/sunrise-org/sunrise/releases?per_page=100";
 /// The game repository's Git object API, used to resolve stable release tags to their commits.
 pub const GAME_GIT_API: &str = "https://api.github.com/repos/sunrise-org/sunrise/git";
 /// The official Horizon Minecraft server's host, as a player types it to join (its SRV record

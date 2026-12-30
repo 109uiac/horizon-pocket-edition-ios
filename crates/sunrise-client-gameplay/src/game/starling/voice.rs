@@ -960,7 +960,7 @@ impl ClientGame<'_> {
         let now = Instant::now();
         self.client.voice.watched = Some(Watched {
             until: now + Duration::from_secs(30),
-            seen: sunrise_client::audio::output_callbacks(),
+            seen: sunrise_client::audio::output_callback_count(),
             at: now,
             kicks: 0,
         });
@@ -1064,7 +1064,7 @@ impl ClientGame<'_> {
             }
         }
         // A sound output that stopped asking for sound and didn't start again by itself.
-        let callbacks = sunrise_client::audio::output_callbacks();
+        let callbacks = sunrise_client::audio::output_callback_count();
         let mut kick = false;
         let mut done = false;
         if let Some(watched) = &mut self.client.voice.watched {

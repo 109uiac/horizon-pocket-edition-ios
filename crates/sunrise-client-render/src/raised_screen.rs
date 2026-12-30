@@ -40,17 +40,17 @@ pub const NAME_MAX: usize = 32;
 const SPRITES: &[(&str, &[u8])] = &[
     (
         "select/background",
-        include_bytes!("../../horizon-client/assets/raised/select_background.png"),
+        include_bytes!("../../../../sunrise-client/assets/raised/select_background.png"),
     ),
     (
         "popup/background",
-        include_bytes!("../../horizon-client/assets/raised/popup_background.png"),
+        include_bytes!("../../../../sunrise-client/assets/raised/popup_background.png"),
     ),
     // The hotbar's square selection indicator, which Replace draws (a pack's own wins, as
     // `hud/hotbar_selection`: `raised::SQUARE_SPRITE_KEY`).
     (
         "hud/hotbar_selection_default",
-        include_bytes!("../../horizon-client/assets/raised/hotbar_selection.png"),
+        include_bytes!("../../../../sunrise-client/assets/raised/hotbar_selection.png"),
     ),
 ];
 

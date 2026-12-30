@@ -1168,7 +1168,7 @@ fn stream_source() -> Option<Arc<dyn StreamSource>> {
 }
 
 /// How many times the output has asked for sound since the game started.
-pub fn output_callbacks() -> u64 {
+pub fn output_callback_count() -> u64 {
     CALLBACKS.load(std::sync::atomic::Ordering::Relaxed)
 }
 

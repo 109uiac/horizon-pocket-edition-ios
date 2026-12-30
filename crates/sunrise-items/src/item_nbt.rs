@@ -549,7 +549,7 @@ mod tests {
             let stack = item_from_nbt(&Tag::compound([("id", string(name))])).unwrap();
             assert_eq!(&*stack.item, "minecraft:potion", "{name}");
             assert_eq!((stack.count, stack.potion()), (1, Some(name)), "{name}");
-            let saved = item_to_nbt(&stack);
+            let saved = item_to_nbt(&stack, &Default::default());
             assert_eq!(saved.get("id"), Some(&string("minecraft:potion")), "{name}");
             let back = item_from_nbt(&saved).unwrap();
             assert_eq!(
@@ -561,6 +561,7 @@ mod tests {
         for id in ["minecraft:potion", "minecraft:stone", "minecraft:speed"] {
             let stack = item_from_nbt(&Tag::compound([("id", string(id))])).unwrap();
             assert_eq!((&*stack.item, stack.potion()), (id, None), "{id}");
+        }
         let mut other = crate::items::ItemStack::new("minecraft:swiftness", 1);
         repair_drunk_potion(&mut other);
         assert_eq!(other.potion(), Some("minecraft:swiftness"));
@@ -571,6 +572,7 @@ mod tests {
 
     /// A witch of 0.9.0 dropped `minecraft:healing` itself, and a shulker box or a
     /// bundle could keep it (#1420).
+    #[test]
     fn an_old_witch_drop_reads_as_its_potion() {
         let healing = Tag::compound([("id", string("minecraft:healing"))]);
         let stack = item_from_nbt(&healing).unwrap();
@@ -588,6 +590,8 @@ mod tests {
         let (_, kept) = &shulker.data().unwrap().container[0];
         assert_eq!(&*kept.item, "minecraft:potion");
         assert_eq!(kept.potion(), Some("minecraft:healing"));
+    }
+
     #[test]
     fn runtime_counts_remain_independent_of_the_nbt_decode_range() {
         let stack = crate::items::ItemStack::new("minecraft:diamond_sword", 1000);

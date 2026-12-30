@@ -562,6 +562,31 @@ fn gallery_of(p: &index::Project) -> Vec<super::details::Image> {
         .collect()
 }
 
+/// The version `p` installs in when `pins` pins it: the checked one, or why it cannot be
+/// installed (taken down, or no longer in the registry). `None` when `pins` does not pin `p`.
+pub fn pinned_in<'a>(
+    index: &Index,
+    p: &'a index::Project,
+    pins: &HashMap<String, String>,
+) -> Option<Result<&'a index::Version, String>> {
+    let want = pins.get(&p.id)?;
+    let Some(v) = p
+        .versions
+        .iter()
+        .find(|v| v.game == GAME && v.version == *want)
+    else {
+        return Some(Err(format!(
+            "{} {want} is no longer in the registry, and no other version of it was checked \
+             to work in this app.",
+            p.name
+        )));
+    };
+    Some(match index.revoked(&p.id, &v.file.sha256) {
+        Some(r) => Err(format!("{} {want} was taken down: {}", p.name, r.reason)),
+        None => Ok(v),
+    })
+}
+
 /// The registry as a browser source.
 pub struct Registry;
 

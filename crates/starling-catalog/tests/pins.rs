@@ -2,7 +2,7 @@
 //! and nothing at all when the checked one is gone. A local registry, no network.
 use sunrise_mod_package::index::Index;
 use serde_json::json;
-use starling_catalog::browser::horizon::{pinned_in, Registry};
+use starling_catalog::browser::sunrise::{pinned_in, Registry};
 use starling_catalog::browser::{Source, GAME};
 use starling_catalog::Shelf;
 use std::collections::HashMap;
@@ -191,7 +191,7 @@ fn the_mods_shelf_offers_only_what_can_be_installed_in_its_checked_version() {
     std::fs::create_dir_all(&dir).unwrap();
     let file = dir.join("index.json");
     std::fs::write(&file, index_text(projects, revoked)).unwrap();
-    std::env::set_var("HORIZON_MOD_INDEX", &file);
+    std::env::set_var("SUNRISE_MOD_INDEX", &file);
     starling_catalog::set_game_home(dir.clone());
     starling_catalog::only_native_mods(
         ["zoom", "taken", "gone", "free"]

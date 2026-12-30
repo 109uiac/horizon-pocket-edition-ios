@@ -109,7 +109,7 @@ concurrency:
   # the group as well: while GitHub's macOS pools are short, one dispatch per pool
   # waits at once, and the pool that gets a runner builds - a cancelled acquisition
   # on one label never stops the run that is actually building.
-  group: ${{ inputs.edition == 'experimental-26.4' && format('engine264-{0}', github.run_id) || github.workflow == 'ios' && (inputs.mods && format('ios-direct-{0}', github.run_id) || format('ios-{0}-{1}-{2}-{3}', github.ref, inputs.mods, inputs.catalog_mods, inputs.runner)) || format('ios-called-{0}', github.run_id) }}
+  group: ${{ inputs.edition == 'experimental-26.4' && format('engine264-{0}', github.run_id) || github.workflow == 'ios' && ((inputs.mods || inputs.catalog_mods) && format('ios-direct-{0}', github.run_id) || format('ios-{0}-{1}-{2}-{3}', github.ref, inputs.mods, inputs.catalog_mods, inputs.runner)) || format('ios-called-{0}', github.run_id) }}
   cancel-in-progress: ${{ github.workflow == 'ios' }}
 env:
   HORIZON_TELEMETRY_URL: "off"

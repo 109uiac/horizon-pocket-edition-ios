@@ -119,7 +119,7 @@ impl Runtime {
         let mut refused = Vec::new();
         for expected in built {
             let path = root.join(expected.id);
-            match packages::read_native(&path) {
+            match packages::read_native_manifest(&path) {
                 Ok(package) => {
                     let m = &package.manifest;
                     if m.id != expected.id

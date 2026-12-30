@@ -43,6 +43,13 @@ impl UploadPace {
     /// Bound bursts on mobile even with a manual byte/section ceiling.
     /// Allow more work at join and under backlog pressure, but back off on slow frames.
     pub fn mobile_budget(&self, backlog: usize, arriving: bool) -> Duration {
+        // When finished meshes pile up (fast movement, a wide distance), the
+        // shared 2 ms ceiling is what makes the terrain crawl in: spend a
+        // little more of the frame draining them. `budget`'s own cap would
+        // clamp this back, so answer here.
+        if !arriving && backlog >= 32 {
+            return Duration::from_micros(3000);
+        }
         let slow = self.frame.is_some_and(|t| t > Duration::from_millis(20));
         let micros = match (arriving, slow) {
             // Drain a busy arrival queue faster on iOS, but retain the slow-frame
@@ -50,9 +57,6 @@ impl UploadPace {
             (true, false) if cfg!(target_os = "ios") && backlog >= 32 => 5500,
             (true, false) => 3500,
             (true, true) => 2000,
-            // Mobile producers stop at 32 sections per worker, so waiting for
-            // 512 queued sections never relieved backpressure on small phones.
-            (false, _) if backlog >= 32 => 2000,
             (false, true) if backlog >= 16 => 1400,
             (false, true) => 850,
             (false, false) => 1400,
@@ -94,8 +98,8 @@ mod tests {
         let slow = paced(25_000);
         assert!(slow.mobile_budget(12, false) < paced(16_667).mobile_budget(12, false));
         assert!(slow.mobile_budget(16, false) > slow.mobile_budget(12, false));
-        assert_eq!(slow.mobile_budget(32, false), AUTO_UPLOAD_TIME);
-        assert_eq!(slow.mobile_budget(512, false), AUTO_UPLOAD_TIME);
+        assert_eq!(slow.mobile_budget(32, false), Duration::from_micros(3000));
+        assert_eq!(slow.mobile_budget(512, false), Duration::from_micros(3000));
         assert!(slow.mobile_budget(12, true) < AUTO_UPLOAD_TIME_ARRIVING);
         assert_eq!(paced(500).mobile_budget(1, false), AUTO_UPLOAD_MIN);
     }

@@ -89,6 +89,16 @@ pub fn switched_on(
         native.built().len(),
         carried.len()
     );
+    // Starling: name them, so a log shows which mods a slow session actually ran.
+    eprintln!(
+        "Horizon: mods on: {}",
+        native
+            .built()
+            .iter()
+            .map(|m| m.id.to_string())
+            .collect::<Vec<_>>()
+            .join(", ")
+    );
     (mods, native)
 }
 

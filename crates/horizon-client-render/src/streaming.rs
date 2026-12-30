@@ -596,12 +596,16 @@ pub struct Streaming {
     deferred: Vec<Done>,
     /// Per-update collection scratch, retained to avoid allocator churn while
     /// the view is moving or many columns are dirty.
-    light_scratch: Vec<(i64, i32, i32)>,
+    light_scratch: Vec<(u8, i64, i64, i32, i32)>,
     gone_scratch: Vec<(i32, i32)>,
-    mesh_candidates_scratch: Vec<(i64, i32, i32, SectionMask)>,
+    mesh_candidates_scratch: Vec<(u8, i64, i64, i32, i32, SectionMask)>,
     mesh_columns_scratch: Vec<((i32, i32), SectionMask)>,
     sequence: u64,
     pub center: (i32, i32),
+    /// The camera's plan position (blocks) and horizontal forward, as last
+    /// reported (`set_view`): light and mesh jobs are ordered by it, so
+    /// what is being looked at is built first. `None` until reported.
+    view: Option<([f32; 2], [f32; 2])>,
     /// The view distance around `center`; below 0, no area there (a dedicated
     /// server nobody is on).
     pub radius: i32,
@@ -1243,6 +1247,7 @@ impl Streaming {
             mesh_columns_scratch: Vec::new(),
             sequence: 0,
             center: (0, 0),
+            view: None,
             radius: 8,
             forced: HashSet::new(),
             commanded: HashSet::new(),
@@ -1374,10 +1379,50 @@ impl Streaming {
             return;
         }
         self.memory_constrained = constrained;
+        log::info!(
+            "Horizon streaming: mesh queue {} ({} workers)",
+            if constrained {
+                "constrained for memory"
+            } else {
+                "back to full"
+            },
+            self.workers
+        );
         if constrained {
             let pool = std::mem::take(&mut *self.shared.meshes.lock().unwrap());
             drop(pool);
         }
+    }
+
+    /// Where the camera is and which way it faces (plan position in blocks,
+    /// unit horizontal forward). Reported every frame the world updates, so
+    /// a turn reprioritises the very next plan: what is being looked at is
+    /// lit and meshed first, what is behind only behind it.
+    pub fn set_view(&mut self, origin: [f32; 2], forward: [f32; 2]) {
+        self.view = Some((origin, forward));
+    }
+
+    /// The view half of a job candidate's key: `(group, angle)`, group 0
+    /// ahead of group 1 and, within a group, the smaller angle (the
+    /// negated cosine) first. Columns within 48 blocks are always group 0
+    /// at angle 0: the ground at the player's feet never waits for a turn.
+    /// The cone is 85 degrees a side — wider than any field of view, so
+    /// the periphery is already built when it turns into the centre.
+    /// With no view reported (tests, headless) every column is one group
+    /// at one angle, and the distance alone decides, as before.
+    fn view_key(&self, x: i32, z: i32) -> (u8, i64) {
+        let Some((origin, forward)) = self.view else {
+            return (0, 0);
+        };
+        let dx = f32::from(x * 16 + 8) - origin[0];
+        let dz = f32::from(z * 16 + 8) - origin[1];
+        let dist2 = dx * dx + dz * dz;
+        if dist2 <= 48.0 * 48.0 {
+            return (0, 0);
+        }
+        let dot = (dx * forward[0] + dz * forward[1]) / dist2.sqrt();
+        let group = if dot >= 0.087_155_74 { 0 } else { 1 };
+        (group, -(dot * 32_768.0) as i64)
     }
 
     /// Give back meshes the renderer has copied: a worker frees them, ahead of
@@ -2215,7 +2260,8 @@ impl Streaming {
             if !world.chunks.contains_key(&(x, z)) {
                 gone.push((x, z));
             } else if self.light_region_ready(world, x, z) {
-                light.push((self.distance(x, z), x, z));
+                let (group, angle) = self.view_key(x, z);
+                light.push((group, angle, self.distance(x, z), x, z));
             }
         }
         for key in gone.drain(..) {
@@ -2223,7 +2269,7 @@ impl Streaming {
         }
         let room = (self.workers * 4).saturating_sub(self.lighting.len());
         nearest_first(&mut light, room);
-        for (_, x, z) in light.drain(..) {
+        for (_, _, _, x, z) in light.drain(..) {
             let Some(region) = self.light_region(world, x, z) else {
                 continue;
             };
@@ -2305,7 +2351,8 @@ impl Streaming {
             if !ready {
                 continue;
             }
-            candidates.push((self.distance(x, z), x, z, sections));
+            let (group, angle) = self.view_key(x, z);
+            candidates.push((group, angle, self.distance(x, z), x, z, sections));
         }
         hz_laps.lap("st_candidates");
         // Nearest first, and only as many sections as the workers can chew.
@@ -2321,7 +2368,7 @@ impl Streaming {
         let capacity = self.workers * 32;
         #[cfg(target_os = "ios")]
         let capacity = if self.memory_constrained {
-            self.workers * 8
+            self.workers * 16
         } else {
             capacity
         };
@@ -2334,7 +2381,7 @@ impl Streaming {
         } else {
             usize::MAX
         };
-        for (_, x, z, sections) in candidates.drain(..) {
+        for (_, _, _, x, z, sections) in candidates.drain(..) {
             if remaining == 0 {
                 break;
             }

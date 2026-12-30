@@ -7,6 +7,7 @@ use super::{
 use horizon_client::graphics::EntityCullingMode;
 use horizon_client::mobs::Species;
 use horizon_core::geometry::{Aabb, Vec3};
+use horizon_world::heightmap::HeightmapType;
 
 const MAX_ENTITY_SECTION_COVERAGE: i64 = 50;
 
@@ -162,9 +163,36 @@ impl Game<'_> {
         })
     }
 
+    /// Whether what fills `bounds` is buried: its base is below the surface
+    /// of its own column — the heightmap that counts motion while ignoring
+    /// leaves, so a mob under a tree is not buried — while the player is
+    /// not below the surface of theirs (a cave: what is buried around the
+    /// player is the view, not waste). A block of slack keeps what stands
+    /// on a slab or a snow layer drawn. Unloaded columns read as the
+    /// world's bottom and never hide. Always on, in every culling mode:
+    /// the mode governs the occlusion walk behind this shortcut.
+    pub(crate) fn underground_hides(&self, bounds: Aabb) -> bool {
+        let Some(p) = &self.player else {
+            return false;
+        };
+        let surface = |x: f64, z: f64| {
+            f64::from(self.column_height(
+                HeightmapType::MotionBlockingNoLeaves,
+                x.floor() as i32,
+                z.floor() as i32,
+            ))
+        };
+        if p.position.y < surface(p.position.x, p.position.z) - 1.0 {
+            return false;
+        }
+        let lo = bounds.min_position();
+        let hi = bounds.max_position();
+        lo.y < surface((lo.x + hi.x) * 0.5, (lo.z + hi.z) * 0.5) - 1.0
+    }
+
     /// Pre-model visibility hook for dynamic block-entity geometry.
     pub(super) fn block_entity_occluded(&self, bounds: Aabb) -> bool {
-        self.occlusion_hidden(None, 0, Some(bounds))
+        self.underground_hides(bounds) || self.occlusion_hidden(None, 0, Some(bounds))
     }
 
     /// Cull from the shared entity AABB before generating its model vertices.
@@ -183,9 +211,19 @@ impl Game<'_> {
         entity: &T,
         render_bounds: Aabb,
     ) -> EntityCullDecision {
+        if entity.render_glowing(self) {
+            return EntityCullDecision::Bypass;
+        }
+        // Buried under its own column while the player is overground:
+        // it cannot be seen, in any culling mode (see `underground_hides`).
+        if self.underground_hides(render_bounds) {
+            if let Some(culler) = &self.async_occlusion_culler {
+                culler.record_entity_culled();
+            }
+            return EntityCullDecision::Hidden;
+        }
         if self.settings.horizon.entity_culling == EntityCullingMode::Off
             || self.pack_shadow_casters.0
-            || entity.render_glowing(self)
         {
             return EntityCullDecision::Bypass;
         }

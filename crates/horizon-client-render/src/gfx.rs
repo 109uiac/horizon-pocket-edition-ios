@@ -8976,6 +8976,14 @@ impl Renderer {
             Some(wgpu::CurrentSurfaceTexture::Success(f)) => (Some(f), false),
             Some(wgpu::CurrentSurfaceTexture::Suboptimal(f)) => (Some(f), true),
             Some(wgpu::CurrentSurfaceTexture::Timeout | wgpu::CurrentSurfaceTexture::Occluded) => {
+                // Starling: a surface that cannot hand out a drawable stalls every frame
+                // that waits on it; count the stalls so the log names them.
+                use std::sync::atomic::{AtomicU64, Ordering};
+                static MISSED: AtomicU64 = AtomicU64::new(0);
+                let missed = MISSED.fetch_add(1, Ordering::Relaxed) + 1;
+                if missed % 120 == 0 {
+                    log::warn!("Horizon renderer: surface acquire timed out {missed} times");
+                }
                 return Ok(false);
             }
             Some(wgpu::CurrentSurfaceTexture::Outdated) => {

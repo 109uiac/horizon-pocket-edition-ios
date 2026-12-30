@@ -160,6 +160,15 @@ mod par_chunks_tests {
 /// a base M4 (4 performance and 6 efficiency cores) a fast flight's p99 frame went from
 /// 20 ms with 9 workers to 7 ms with 3 (#11294).
 pub fn default_workers() -> usize {
+    if cfg!(target_os = "ios") {
+        // A phone's chunk pipeline is the bottleneck when it moves: keep every
+        // core but two meshing (the render and server threads take the rest),
+        // instead of the desktop rule below, which on a phone with two
+        // performance cores would leave a single worker. `worker_threads`
+        // asks for the same count, so the pool and the streamer agree even
+        // if something touches the pool before it is configured.
+        return worker_count().saturating_sub(2).max(1);
+    }
     workers_for(worker_count(), performance_cores)
 }
 

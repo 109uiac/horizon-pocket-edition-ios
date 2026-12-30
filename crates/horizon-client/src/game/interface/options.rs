@@ -1518,15 +1518,13 @@ impl Game<'_> {
                 );
             }
             self.display_paced(cap);
-            if self.focused && self.window.is_some() && !self.options.offscreen {
-                self.ios_next_frame = (1..260).contains(&cap).then(|| {
-                    self.previous + std::time::Duration::from_secs_f64(1.0 / f64::from(cap))
-                });
-                return;
-            }
-            self.ios_next_frame = None;
+            // Starling: pace in the limiter below, inside the frame, as the game always did.
+            // Holding the frame for the event loop's WaitUntil instead (`ios_next_frame`)
+            // left the game at a few fps on device: the wait's wake did not hand the loop a
+            // redrawn frame in time, and every wake cost a whole extra, empty turn.
             cap
         };
+        let diag_at = std::time::Instant::now();
         match self.settings.horizon.pacing {
             horizon_client::graphics::Pacing::Precise => {
                 horizon_client::window::end_frame(&mut self.limiter, limit, &mut self.frame_clock)
@@ -1536,6 +1534,7 @@ impl Game<'_> {
                 horizon_client::window::end_frame_on_grid(&mut self.limiter, limit, &mut clock);
             }
         }
+        self.frame_diag.limiter(diag_at.elapsed());
     }
 }
 

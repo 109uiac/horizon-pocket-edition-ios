@@ -56,28 +56,83 @@ fn buildable_in(
     Some((of.to_owned(), mods))
 }
 
+/// [`buildable`]'s list this app was built with, ready at once: the catalog's first answer
+/// never waits on the network.
+static BUILTIN: std::sync::OnceLock<std::collections::BTreeMap<String, String>> =
+    std::sync::OnceLock::new();
+/// [`buildable`]'s refreshed list, once the background fetch has landed.
+static FETCHED: std::sync::OnceLock<std::collections::BTreeMap<String, String>> =
+    std::sync::OnceLock::new();
+static FETCHING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Runs `refresh` on a thread of its own the first time `started` flips, and never again this
+/// process, so a list refresh cannot hold up whoever asked. A thread that cannot start leaves
+/// the flag clear, and the next ask tries again.
+fn refresh_once(started: &'static std::sync::atomic::AtomicBool, refresh: fn()) {
+    use std::sync::atomic::Ordering;
+    if started
+        .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+        .is_err()
+    {
+        return;
+    }
+    if std::thread::Builder::new()
+        .name("catalog refresh".into())
+        .spawn(refresh)
+        .is_err()
+    {
+        started.store(false, Ordering::SeqCst);
+    }
+}
+
+/// The mods of `mods` with the SDK mods of the registry this app carries added by id and
+/// version (a registry version of a mod the list names wins over the list's, as a collect
+/// into the map would leave it).
+fn with_sdk(
+    mods: std::collections::BTreeMap<String, String>,
+) -> std::collections::BTreeMap<String, String> {
+    let mut mods = mods;
+    for p in local_sdk() {
+        if let Some(id) = p["id"].as_str() {
+            let version = p["version"].as_str().unwrap_or_default().to_owned();
+            mods.insert(id.to_owned(), version);
+        }
+    }
+    mods
+}
+
+fn builtin_buildable() -> &'static std::collections::BTreeMap<String, String> {
+    BUILTIN.get_or_init(|| with_sdk(buildable_in(BUILDABLE, None).unwrap_or_default().1))
+}
+
+/// The repository's list for this engine, fetched; the built-in one when it cannot be had.
+fn fetch_buildable() -> std::collections::BTreeMap<String, String> {
+    let (engine, built_with) = buildable_in(BUILDABLE, None).unwrap_or_default();
+    let url = format!(
+        "https://raw.githubusercontent.com/{}/main/packaging/ios/catalog-buildable.json",
+        crate::ios_releases::REPOSITORY
+    );
+    let mods = fetched(&url)
+        .and_then(|text| buildable_in(&text, Some(&engine)))
+        .map_or(built_with, |(_, newer)| newer);
+    with_sdk(mods)
+}
+
+fn refresh_buildable() {
+    let _ = FETCHED.set(fetch_buildable());
+}
+
 /// The catalog's native mods a build of this app can take, by id, each with the version the
 /// check compiled (the catalog installs that one, not a newer one nobody checked): the list the
-/// app was built with, or the repository's newer one for the same engine (mods published since),
-/// asked for once. It blocks: the catalog asks from its search thread.
+/// app was built with, refreshed in the background by the repository's newer one for the same
+/// engine (mods published since), asked for once. Until the refresh lands the built-in list
+/// answers, so a slow network cannot leave the catalog loading.
 pub fn buildable() -> &'static std::collections::BTreeMap<String, String> {
-    LIST.get_or_init(|| {
-        let (engine, built_with) = buildable_in(BUILDABLE, None).unwrap_or_default();
-        let url = format!(
-            "https://raw.githubusercontent.com/{}/main/packaging/ios/catalog-buildable.json",
-            crate::ios_releases::REPOSITORY
-        );
-        fetched(&url)
-            .and_then(|text| buildable_in(&text, Some(&engine)))
-            .map_or(built_with, |(_, newer)| newer)
-            .into_iter()
-            .chain(local_sdk().into_iter().filter_map(|p| {
-                let id = p["id"].as_str()?.to_owned();
-                let version = p["version"].as_str().unwrap_or_default().to_owned();
-                Some((id, version))
-            }))
-            .collect()
-    })
+    if let Some(fetched) = FETCHED.get() {
+        return fetched;
+    }
+    refresh_once(&FETCHING, refresh_buildable);
+    builtin_buildable()
 }
 
 /// A small file of the repository's, as text; None when it can't be had.
@@ -105,37 +160,43 @@ fn content_in(text: &str) -> Option<std::collections::BTreeMap<String, String>> 
     checked_in(&list, |_| true)
 }
 
-/// The catalog's content mods this app runs, by id, each with the version that was checked (the
-/// catalog installs that one: a newer one may carry code): the repository's list (mods published
-/// since the app was built), else the one the app was built with, asked for once. None when
-/// neither reads: then nothing is known, and nothing is to be hidden for it. It blocks: the
-/// catalog asks from its search thread.
-pub fn runnable_content() -> Option<&'static std::collections::BTreeMap<String, String>> {
-    static LIST: std::sync::OnceLock<Option<std::collections::BTreeMap<String, String>>> =
-        std::sync::OnceLock::new();
-    LIST.get_or_init(|| {
-        let url = format!(
-            "https://raw.githubusercontent.com/{}/main/packaging/ios/catalog-content.json",
-            crate::ios_releases::REPOSITORY
-        );
-        fetched(&url)
-            .and_then(|text| content_in(&text))
-            .or_else(|| content_in(CONTENT))
-    })
-    .as_ref()
+/// The catalog's content mods this app was built with, ready at once.
+static CONTENT_BUILTIN: std::sync::OnceLock<Option<std::collections::BTreeMap<String, String>>> =
+    std::sync::OnceLock::new();
+/// The repository's content list, once the background refresh has fetched it.
+static CONTENT_FETCHED: std::sync::OnceLock<std::collections::BTreeMap<String, String>> =
+    std::sync::OnceLock::new();
+static CONTENT_FETCHING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The repository's content list, fetched; kept only when it reads, so a failed refresh
+/// changes nothing.
+fn refresh_content() {
+    let url = format!(
+        "https://raw.githubusercontent.com/{}/main/packaging/ios/catalog-content.json",
+        crate::ios_releases::REPOSITORY
+    );
+    if let Some(mods) = fetched(&url).and_then(|text| content_in(&text)) {
+        let _ = CONTENT_FETCHED.set(mods);
+    }
 }
 
-/// [`buildable`]'s list, once it was asked for.
-static LIST: std::sync::OnceLock<std::collections::BTreeMap<String, String>> =
-    std::sync::OnceLock::new();
+/// The catalog's content mods this app runs, by id, each with the version that was checked (the
+/// catalog installs that one: a newer one may carry code): the repository's list (mods published
+/// since the app was built) once the background refresh has it, else the one the app was built
+/// with. None when the built-in list does not read and the refresh has not landed: then nothing
+/// is known, and nothing is to be hidden for it.
+pub fn runnable_content() -> Option<&'static std::collections::BTreeMap<String, String>> {
+    if let Some(fetched) = CONTENT_FETCHED.get() {
+        return Some(fetched);
+    }
+    refresh_once(&CONTENT_FETCHING, refresh_content);
+    CONTENT_BUILTIN.get_or_init(|| content_in(CONTENT)).as_ref()
+}
 
-/// [`buildable`] without the network, for what is drawn: the list the catalog asked for, if it
-/// has, else the one the app was built with.
+/// [`buildable`] without waiting for the network, for what is drawn: the refreshed list if the
+/// background fetch has landed, else the one this app was built with.
 pub fn buildable_known() -> &'static std::collections::BTreeMap<String, String> {
-    static OWN: std::sync::OnceLock<std::collections::BTreeMap<String, String>> =
-        std::sync::OnceLock::new();
-    LIST.get()
-        .unwrap_or_else(|| OWN.get_or_init(|| buildable_in(BUILDABLE, None).unwrap_or_default().1))
+    FETCHED.get().unwrap_or_else(builtin_buildable)
 }
 
 /// A newer registry entry is not proof the release can compile that version.

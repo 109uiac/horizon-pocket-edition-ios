@@ -1606,12 +1606,8 @@ impl Game<'_> {
                 };
                 game.lines.push((tr(key, &[]), false));
             }
-            // One Compile for every native mod chosen below; its card offers GitHub and the build
-            // server.
-            game.buttons.push((
-                tr("starling.mods.native.compile", &[]),
-                NativeGameAct::Compile,
-            ));
+            // No Compile button here any more: native mods ship built into
+            // the app; building them on the phone is not offered.
         }
         if next_loads != now {
             game.buttons.push((

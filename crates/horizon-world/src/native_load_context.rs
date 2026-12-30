@@ -228,7 +228,8 @@ pub fn capture_settings<'a>(
 ) -> BTreeMap<String, BTreeMap<String, String>> {
     let mut settings = BTreeMap::new();
     let mut total = 0;
-    let mut refused = [false; 4];
+    let mut refused = [0u32; 4];
+    let mut omitted: Vec<String> = Vec::new();
     for mod_id in mod_ids
         .into_iter()
         .collect::<std::collections::BTreeSet<_>>()
@@ -241,21 +242,33 @@ pub fn capture_settings<'a>(
                 Some(std::path::Component::Normal(_))
             )
         {
-            refused[0] = true;
+            refused[0] += 1;
+            if omitted.len() < 6 {
+                omitted.push(mod_id.to_owned());
+            }
             continue;
         }
         let Ok(files) = snapshot_files(settings_root, mod_id) else {
-            refused[0] = true;
+            refused[0] += 1;
+            if omitted.len() < 6 {
+                omitted.push(mod_id.to_owned());
+            }
             continue;
         };
         let mut values = BTreeMap::new();
         for entry in files {
             let Ok((key, mut file)) = entry else {
-                refused[0] = true;
+                refused[0] += 1;
+                if omitted.len() < 6 {
+                    omitted.push(mod_id.to_owned());
+                }
                 continue;
             };
             if values.len() >= MAX_SETTING_KEYS {
-                refused[1] = true;
+                refused[1] += 1;
+                if omitted.len() < 6 {
+                    omitted.push(key.to_string());
+                }
                 break;
             }
             use std::io::Read;
@@ -266,15 +279,24 @@ pub fn capture_settings<'a>(
                 .read_to_end(&mut bytes)
                 .is_err()
             {
-                refused[0] = true;
+                refused[0] += 1;
+                if omitted.len() < 6 {
+                    omitted.push(key.to_string());
+                }
                 continue;
             }
             if bytes.len() > MAX_SETTING_BYTES || bytes.len() > MAX_SNAPSHOT_BYTES - total {
-                refused[2] = true;
+                refused[2] += 1;
+                if omitted.len() < 6 {
+                    omitted.push(key.to_string());
+                }
                 continue;
             }
             let Ok(value) = String::from_utf8(bytes) else {
-                refused[3] = true;
+                refused[3] += 1;
+                if omitted.len() < 6 {
+                    omitted.push(key.to_string());
+                }
                 continue;
             };
             total += value.len();
@@ -282,14 +304,15 @@ pub fn capture_settings<'a>(
         }
         settings.insert(mod_id.to_owned(), values);
     }
-    for (refused, class) in refused.into_iter().zip([
+    let sample = omitted.join(", ");
+    for (count, class) in refused.into_iter().zip([
         "unsafe or unreadable entry, or enumeration limit",
         "key limit",
         "byte limit",
         "invalid UTF-8",
     ]) {
-        if refused {
-            log::warn!("Mod settings snapshot omitted keys: {class}");
+        if count > 0 {
+            log::warn!("Mod settings snapshot omitted {count} keys ({class}); sample: {sample}");
         }
     }
     settings

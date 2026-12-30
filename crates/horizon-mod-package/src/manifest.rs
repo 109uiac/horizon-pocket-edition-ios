@@ -917,6 +917,19 @@ impl Package {
 
     /// Read a flat `.hmod` or project folder, without executing native code.
     pub fn read(path: &Path) -> Result<Self, String> {
+        Self::read_mode(path, false)
+    }
+
+    /// Read a package folder for its manifest and icon alone, without walking its content
+    /// tree: the compiled mods' inventory at a start only needs each manifest's identity, and
+    /// an app carrying the whole catalog would otherwise stat every file of every mod it
+    /// ships, on or off, before the resource loader starts. A file package still reads in
+    /// full. Content is validated by [`Self::read`] when it is loaded.
+    pub fn read_manifest(path: &Path) -> Result<Self, String> {
+        Self::read_mode(path, true)
+    }
+
+    fn read_mode(path: &Path, manifest_only: bool) -> Result<Self, String> {
         let metadata = std::fs::symlink_metadata(path).map_err(|e| e.to_string())?;
         let mut icon = None;
         let mut has_cargo = false;
@@ -963,8 +976,12 @@ impl Package {
             }
             check_folder_file(path, MANIFEST)?;
             has_wasm = std::fs::symlink_metadata(path.join(WASM)).is_ok();
-            for (name, _) in crate::content::folder_files(path)? {
-                check_folder_file(path, &name)?;
+            // Walking the content tree names every file the package carries: needed to load
+            // it, not to know it. A manifest-only read skips both the walk and its checks.
+            if !manifest_only {
+                for (name, _) in crate::content::folder_files(path)? {
+                    check_folder_file(path, &name)?;
+                }
             }
             let mut text = String::new();
             std::fs::File::open(path.join(MANIFEST))
@@ -993,17 +1010,21 @@ impl Package {
             }
         };
         let mut package = Self::from_parts(&toml, icon, has_cargo, has_source, has_wasm)?;
-        match std::fs::File::open(path.join(crate::layouts::FILE)) {
-            Ok(file) => {
-                check_folder_file(path, crate::layouts::FILE)?;
-                package.layouts = crate::layouts::Layouts::read(file)?;
+        // The layouts and the wasm hash belong to loading the content, not to its identity:
+        // a manifest-only read leaves both for the full read that loads the mod.
+        if !manifest_only {
+            match std::fs::File::open(path.join(crate::layouts::FILE)) {
+                Ok(file) => {
+                    check_folder_file(path, crate::layouts::FILE)?;
+                    package.layouts = crate::layouts::Layouts::read(file)?;
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                Err(e) => return Err(format!("layouts.json: {e}")),
             }
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-            Err(e) => return Err(format!("layouts.json: {e}")),
-        }
-        if let Some(wasm) = &package.manifest.wasm {
-            let bytes = std::fs::read(path.join(WASM)).map_err(|e| format!("{WASM}: {e}"))?;
-            wasm.check(&bytes).map_err(|e| e.to_string())?;
+            if let Some(wasm) = &package.manifest.wasm {
+                let bytes = std::fs::read(path.join(WASM)).map_err(|e| format!("{WASM}: {e}"))?;
+                wasm.check(&bytes).map_err(|e| e.to_string())?;
+            }
         }
         Ok(package)
     }

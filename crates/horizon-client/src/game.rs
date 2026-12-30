@@ -999,6 +999,164 @@ struct TickScratch {
     later: Vec<BlockPos>,
 }
 
+/// Starling: where a frame's wall time goes, for `stderr.log` — the handler's own work, the
+/// limiter's wait inside it, `idle()` between frames, the gap before the handler runs, and
+/// the renderer's wait/encode times. Aggregated and printed every few seconds; printed at
+/// once when the gap before a frame balloons, so a few-fps stall names its own cause.
+#[derive(Default)]
+struct FrameDiag {
+    redraws: u64,
+    drawn: u64,
+    refused: u64,
+    polls: u64,
+    waits: u64,
+    n: u64,
+    handler_ns: u128,
+    handler_max: u128,
+    limiter_ns: u128,
+    limiter_max: u128,
+    gap_ns: u128,
+    gap_max: u128,
+    idle_ns: u128,
+    idle_max: u128,
+    wait_ns: u128,
+    wait_max: u128,
+    encode_ns: u128,
+    encode_max: u128,
+    last_end: Option<Instant>,
+    last_handler: Duration,
+    last_limiter: Duration,
+    last_idle: Duration,
+    last_wait: Duration,
+    last_encode: Duration,
+    since_log: Instant,
+    anomaly_at: Option<Instant>,
+}
+
+impl FrameDiag {
+    fn new() -> Self {
+        Self {
+            since_log: Instant::now(),
+            ..Self::default()
+        }
+    }
+
+    fn note(sum: &mut u128, max: &mut u128, d: Duration) {
+        *sum += d.as_nanos();
+        *max = (*max).max(d.as_nanos());
+    }
+
+    fn handler_start(&mut self, at: Instant) {
+        self.redraws += 1;
+        let Some(end) = self.last_end else { return };
+        let gap = at.duration_since(end);
+        Self::note(&mut self.gap_ns, &mut self.gap_max, gap);
+        if gap > Duration::from_millis(100)
+            && self
+                .anomaly_at
+                .is_none_or(|t| at.duration_since(t) >= Duration::from_secs(2))
+        {
+            self.anomaly_at = Some(at);
+            log::warn!(
+                "Horizon: frame gap {gap:?} before a redraw (prev handler {:?}, limiter wait {:?}, \
+                 idle {:?}, render wait {:?} + encode {:?}); redraws {} drawn {} refused {}, \
+                 idle poll {} wait {}",
+                self.last_handler,
+                self.last_limiter,
+                self.last_idle,
+                self.last_wait,
+                self.last_encode,
+                self.redraws,
+                self.drawn,
+                self.refused,
+                self.polls,
+                self.waits
+            );
+        }
+    }
+
+    fn handler_end(&mut self, started: Instant, drawn: bool) {
+        let d = started.elapsed();
+        Self::note(&mut self.handler_ns, &mut self.handler_max, d);
+        self.last_handler = d;
+        self.last_end = Some(Instant::now());
+        self.n += 1;
+        if drawn {
+            self.drawn += 1;
+        } else {
+            self.refused += 1;
+        }
+        if self.n >= 240 || self.since_log.elapsed() >= Duration::from_secs(5) {
+            self.summary();
+        }
+    }
+
+    fn limiter(&mut self, d: Duration) {
+        Self::note(&mut self.limiter_ns, &mut self.limiter_max, d);
+        self.last_limiter = d;
+    }
+
+    fn idle(&mut self, d: Duration) {
+        Self::note(&mut self.idle_ns, &mut self.idle_max, d);
+        self.last_idle = d;
+    }
+
+    fn render(&mut self, wait: Duration, encode: Duration) {
+        Self::note(&mut self.wait_ns, &mut self.wait_max, wait);
+        Self::note(&mut self.encode_ns, &mut self.encode_max, encode);
+        self.last_wait = wait;
+        self.last_encode = encode;
+    }
+
+    fn summary(&mut self) {
+        let n = u128::from(self.n.max(1));
+        let avg = |ns: u128| Duration::from_nanos((ns / n) as u64);
+        let max = |ns: u128| Duration::from_nanos(ns.min(u128::from(u64::MAX)) as u64);
+        log::info!(
+            "Horizon: frame diag over {} frames: handler avg {:?} max {:?}, limiter avg {:?} max {:?}, \
+             gap avg {:?} max {:?}, idle avg {:?} max {:?}, render wait avg {:?} max {:?}, \
+             encode avg {:?} max {:?}; redraws {} drawn {} refused {}, idle poll {} wait {}",
+            self.n,
+            avg(self.handler_ns),
+            max(self.handler_max),
+            avg(self.limiter_ns),
+            max(self.limiter_max),
+            avg(self.gap_ns),
+            max(self.gap_max),
+            avg(self.idle_ns),
+            max(self.idle_max),
+            avg(self.wait_ns),
+            max(self.wait_max),
+            avg(self.encode_ns),
+            max(self.encode_max),
+            self.redraws,
+            self.drawn,
+            self.refused,
+            self.polls,
+            self.waits
+        );
+        self.redraws = 0;
+        self.drawn = 0;
+        self.refused = 0;
+        self.polls = 0;
+        self.waits = 0;
+        self.n = 0;
+        self.handler_ns = 0;
+        self.handler_max = 0;
+        self.limiter_ns = 0;
+        self.limiter_max = 0;
+        self.gap_ns = 0;
+        self.gap_max = 0;
+        self.idle_ns = 0;
+        self.idle_max = 0;
+        self.wait_ns = 0;
+        self.wait_max = 0;
+        self.encode_ns = 0;
+        self.encode_max = 0;
+        self.since_log = Instant::now();
+    }
+}
+
 struct Game<'a> {
     /// Shared with an integrated server; `collision` and `motion` borrow from it.
     res: Arc<Resources>,
@@ -1994,8 +2152,7 @@ struct Game<'a> {
     /// The last world frame reached the swap chain. A window the compositor
     /// stops showing gets no frames, and the event loop must not spin on it.
     frame_drawn: bool,
-    #[cfg(target_os = "ios")]
-    ios_next_frame: Option<Instant>,
+    frame_diag: FrameDiag,
     /// The world list's icon in progress (`GameRenderer.tryTakeScreenshotIfNeeded`):
     /// `None` without a local world, or once the save has its icon.png.
     world_icon: Option<WorldIcon>,
@@ -6023,9 +6180,7 @@ impl Game<'_> {
                     return false;
                 }
                 let name = &*self.res.facts().get(BlockStateId(state)).name;
-                if self.settings.horizon.entity_culling == EntityCullingMode::Off
-                    || self.pack_shadow_casters.0
-                    || name == "minecraft:end_portal"
+                if name == "minecraft:end_portal"
                     || name == "minecraft:end_gateway"
                     || hi.y - lo.y > 2.0
                 {
@@ -6037,6 +6192,16 @@ impl Game<'_> {
                     Vec3::new(lo.x + 0.06, lo.y + 0.06, lo.z + 0.06),
                     Vec3::new(hi.x - 0.06, hi.y - 0.06, hi.z - 0.06),
                 );
+                // Buried under its own column while the player is
+                // overground: never drawn, in any culling mode.
+                if self.underground_hides(bounds) {
+                    return false;
+                }
+                if self.settings.horizon.entity_culling == EntityCullingMode::Off
+                    || self.pack_shadow_casters.0
+                {
+                    return true;
+                }
                 !self.block_entity_occluded(bounds)
             };
             let lid = |p: [i32; 3]| self.chest_lid(p, alpha as f32);
@@ -10672,13 +10837,8 @@ impl Game<'_> {
                     self.mapped_key_event(key, event.state == ElementState::Pressed, event.repeat)?;
                 }
                 WindowEvent::RedrawRequested => {
-                    #[cfg(target_os = "ios")]
-                    if self
-                        .ios_next_frame
-                        .is_some_and(|deadline| Instant::now() < deadline)
-                    {
-                        return Ok(());
-                    }
+                    let diag_at = Instant::now();
+                    self.frame_diag.handler_start(diag_at);
                     horizon_client::spans::time("recover_device", || self.recover_device())?;
                     self.observe_fullscreen();
                     self.sync_ime();
@@ -10836,6 +10996,10 @@ impl Game<'_> {
                     }
                     self.platform_diagnostic_heartbeat();
                     self.perf_lab_frame(lab_sample);
+                    if let Some(r) = &self.renderer {
+                        let (wait, encode) = (r.last_wait, r.last_encode);
+                        self.frame_diag.render(wait, encode);
+                    }
                     self.limit_frame();
                     let paused = self.pauses_game();
                     if paused != self.pause {
@@ -10992,6 +11156,7 @@ impl Game<'_> {
                             event_loop.exit();
                         }
                     }
+                    self.frame_diag.handler_end(diag_at, self.frame_drawn);
                 }
                 _ => {}
             }
@@ -11659,8 +11824,7 @@ impl<'a> Game<'a> {
             pending_save: None,
             server_tick_deadline: None,
             frame_drawn: true,
-            #[cfg(target_os = "ios")]
-            ios_next_frame: None,
+            frame_diag: FrameDiag::new(),
             world_icon: None,
             forced_hit: None,
             tick_hit: Default::default(),

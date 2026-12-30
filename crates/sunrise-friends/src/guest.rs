@@ -39,6 +39,10 @@ pub struct GuestConfig {
     pub stun: Vec<String>,
 }
 
+/// How long a code's own endpoints are dialled alone before the host's public tunnel is too:
+/// one that works answers well within it, and is faster to play over.
+pub const TUNNEL_HEAD_START: Duration = Duration::from_millis(600);
+
 /// Why joining failed, in words for the player.
 #[derive(Debug)]
 pub enum JoinError {

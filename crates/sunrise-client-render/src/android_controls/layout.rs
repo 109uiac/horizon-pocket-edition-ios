@@ -395,6 +395,10 @@ pub struct Placement {
     pub visible_in_menu: bool,
     #[serde(default)]
     pub menu_override: bool,
+    /// The label's colour (as the other colours here, red in the low byte); 0 is the theme's.
+    /// An imported Zalith layout keeps its buttons' own (`contentColor`).
+    #[serde(default)]
+    pub text_color: u32,
 }
 /// How a button answers a touch (the Control Hub's "Mode"): held for as long as the finger is on
 /// it, latched on and off by taps, or activated once per touch (Starling's Single).
@@ -403,6 +407,7 @@ pub enum PressMode {
     Hold,
     Toggle,
     Single,
+}
 impl PressMode {
     /// The mode the Mode button goes to from this one.
     pub fn next(self) -> Self {
@@ -414,19 +419,22 @@ impl PressMode {
     }
     /// The mode's name.
     pub fn name(self) -> &'static str {
+        match self {
             Self::Hold => "Hold",
             Self::Toggle => "Toggle",
             Self::Single => "Single",
+        }
+    }
     /// The Control Hub's label for its Mode button.
     pub fn label(self) -> &'static str {
+        match self {
             Self::Hold => "Mode: Hold",
             Self::Toggle => "Mode: Toggle",
             Self::Single => "Mode: Single",
-    /// The label's colour (as the other colours here, red in the low byte); 0 is the theme's.
-    /// An imported Zalith layout keeps its buttons' own (`contentColor`).
-    #[serde(default)]
-    pub text_color: u32,
+        }
+    }
 }
+
 impl Placement {
     /// How this button answers a touch. A file with both Toggle and Single says Toggle.
     pub fn press_mode(&self) -> PressMode {

@@ -715,27 +715,25 @@ pub const OFFERED_PACKS: &str = "datapacks";
 /// available. `None` when there are none.
 pub fn seed_create_world(game_dir: &Path) -> Option<(PathBuf, Vec<String>)> {
     let from = game_dir.join(NEW_WORLD_PACKS);
-    let ids: Vec<String> = discover_folder(&from).into_iter().map(|p| p.id).collect();
-    let offered = game_dir.join(OFFERED_PACKS);
-    let offers: Vec<String> = discover_folder(&offered)
+    let imported = game_dir.join(OFFERED_PACKS);
+    let chosen: Vec<String> = discover_folder(&from).into_iter().map(|p| p.id).collect();
+    let offered: Vec<String> = discover_folder(&imported)
         .into_iter()
-        .filter_map(|p| Some(p.id.strip_prefix("file/")?.to_owned()))
+        .map(|p| p.id)
+        .filter(|id| !chosen.contains(id))
         .collect();
-    if ids.is_empty() && offers.is_empty() {
+    if chosen.is_empty() && offered.is_empty() {
         return None;
     }
     let seeded = temp_folder().map_err(|e| e.to_string()).and_then(|dir| {
-        if !ids.is_empty() {
-            copy(&from, &dir)?;
-        }
-        // A new world's pack of the same name wins.
-        for name in &offers {
-            let to = dir.join(name);
-            if !to.exists() {
-                copy(&offered.join(name), &to)?;
+        let from = (!chosen.is_empty()).then_some(from.as_path());
+        match fill_create_world(from, &imported, &offered, &dir) {
+            Ok(()) => Ok(dir),
+            Err(e) => {
+                let _ = std::fs::remove_dir_all(&dir);
+                Err(e)
             }
         }
-        Ok(dir)
     });
     match seeded {
         Ok(dir) => Some((dir, chosen)),
@@ -2671,7 +2669,7 @@ mod tests {
             discover_folder(dir).into_iter().map(|p| p.id).collect()
         };
         // An imported pack alone is in the folder, and nothing is chosen.
-        write(IMPORTED_PACKS, "imported", "imported");
+        write(OFFERED_PACKS, "imported", "imported");
         let (temp, chosen) = seed_create_world(&game).unwrap();
         assert!(chosen.is_empty());
         assert_eq!(ids(&temp), ["file/imported"]);
@@ -2679,7 +2677,7 @@ mod tests {
         // With chosen packs: a pack of the same name in both folders is the chosen one.
         write(NEW_WORLD_PACKS, "void", "chosen");
         write(NEW_WORLD_PACKS, "twin", "chosen");
-        write(IMPORTED_PACKS, "twin", "imported");
+        write(OFFERED_PACKS, "twin", "imported");
         let (temp, chosen) = seed_create_world(&game).unwrap();
         assert_eq!(chosen, ["file/twin", "file/void"]);
         assert_eq!(ids(&temp), ["file/imported", "file/twin", "file/void"]);

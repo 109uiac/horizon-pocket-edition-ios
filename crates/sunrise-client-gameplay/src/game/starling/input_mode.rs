@@ -173,7 +173,7 @@ impl crate::game::ClientGame<'_> {
     /// Starling: the iOS pointer's own drawing while a keyboard/mouse is in use.
     /// Starling TODO(sunrise-sync): `winit::platform::ios::drawn_pointer` has no
     /// Sunrise home yet, so the guard keeps only its captured/input-mode halves.
-    pub(super) fn draw_ios_pointer(&self, batch: &mut sunrise_client_render::hud::batch::HudBatch) {
+    pub(super) fn draw_ios_pointer(&self, batch: &mut sunrise_client_render::hud::HudBatch) {
         if self.client.captured || self.client.input_mode != InputMode::KeyboardMouse {
             return;
         }

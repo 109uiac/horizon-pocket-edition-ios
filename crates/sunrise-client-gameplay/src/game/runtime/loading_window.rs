@@ -78,7 +78,7 @@ pub(in crate::game) fn build_renderer(
         client_pack,
         gui,
         filtering,
-        settings.presentation(vsync),
+        (vsync, settings.present_mode),
     )?;
     Ok((renderer, required))
 }

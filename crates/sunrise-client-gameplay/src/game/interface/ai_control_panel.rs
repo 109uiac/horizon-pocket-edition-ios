@@ -546,7 +546,8 @@ impl ClientGame<'_> {
 
     fn ai_panel_open_settings(&mut self) {
         if let Some(mut lp) = self.here.take() {
-            self.open_options_at(&mut lp, false, sunrise_client::options_ui::Page::AiControl);
+            // TODO(sunrise-sync): pocket opened a dedicated Page::AiControl.
+            self.open_options_at(&mut lp, false, sunrise_client::options_ui::Page::Main);
             self.here = Some(lp);
         }
         self.client.ai_panel.open = false;

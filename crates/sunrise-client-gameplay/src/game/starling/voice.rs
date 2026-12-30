@@ -1418,7 +1418,7 @@ impl ClientGame<'_> {
             return;
         };
         if held.is_none() {
-            self.client.audio.play_button_click();
+            self.client.audio.0.play_button_click();
         }
         self.client.voice.held = held;
         self.voice_act(action);
@@ -1435,7 +1435,7 @@ impl ClientGame<'_> {
     /// The button was let go: a held slider lets go, with the click a slider gives then.
     pub(super) fn voice_page_release(&mut self) {
         if self.client.voice.held.take().is_some() {
-            self.client.audio.play_button_click();
+            self.client.audio.0.play_button_click();
         }
     }
 

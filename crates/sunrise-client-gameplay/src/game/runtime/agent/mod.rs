@@ -721,7 +721,7 @@ impl crate::game::ClientGame<'_> {
         match &title.mode {
             Mode::Main => json!({ "mode": "main", "worlds": worlds() }),
             Mode::Account(_) => json!({ "mode": "account" }),
-            Mode::Shared(_) => json!({ "mode": "shared-worlds" }),
+            // TODO(sunrise-sync): Mode::Shared (title shared-worlds screen) not wired yet.
             Mode::Select {
                 worlds: list,
                 selected,

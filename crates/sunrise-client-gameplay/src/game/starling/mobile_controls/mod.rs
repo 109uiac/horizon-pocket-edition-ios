@@ -298,7 +298,7 @@ impl ClientGame<'_> {
         if std::mem::take(&mut self.client.mobile.controls.clicked)
             && (!cfg!(target_os = "ios") || phase == TouchPhase::Started)
         {
-            self.client.audio.play_button_click();
+            self.client.audio.0.play_button_click();
             self.android_touch_haptic(10);
         }
     }
@@ -687,7 +687,7 @@ impl ClientGame<'_> {
             if !crate::ha_launcher::launcher_next()
                 && let Some(id) = crate::ha_launcher::take_open_mod_settings()
             {
-                let _ = self.open_native_mod_settings(&id);
+                let _ = self.open_native_mod_settings(lp, &id);
             }
             // GameController reports wired and wireless HID through the same API.
             // Recover touch controls after an adapter is removed, even without a key-up.
@@ -1158,7 +1158,7 @@ impl ClientGame<'_> {
         {
             self.client.mobile.ui.recording_hidden = false;
             self.client.mobile.controls.recording_hidden = false;
-            self.client.audio.play_button_click();
+            self.client.audio.0.play_button_click();
             self.android_touch_haptic(10);
             return;
         }
@@ -1211,7 +1211,7 @@ impl ClientGame<'_> {
             && self.orbital_hud_touch([b.width, b.height], p)
         {
             self.client.mobile.controls.ignore(t.id);
-            self.client.audio.play_button_click();
+            self.client.audio.0.play_button_click();
             self.android_touch_haptic(10);
             return;
         }

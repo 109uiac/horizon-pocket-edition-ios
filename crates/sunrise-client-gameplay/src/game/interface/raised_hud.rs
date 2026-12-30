@@ -11,17 +11,7 @@
 use crate::game::ClientGame;
 use sunrise_client::hud::{Blend, HudBatch};
 use sunrise_client::raised::{self, Look};
-
-/// Where the HUD's own area stands while Raised's editor is open (`raised_place.rs`): the HUD lays
-/// itself out in the screen less its safe margins, and less of its height where the hotbar is
-/// drawn bigger.
-#[derive(Clone, Copy, Debug, Default)]
-pub(in crate::game) struct RaisedArea {
-    /// Its top left corner in the window's GUI pixels.
-    pub(in crate::game) origin: [f32; 2],
-    /// The size the layers lay out in.
-    pub(in crate::game) size: [f32; 2],
-}
+use sunrise_gameplay_common::game::interface::chat_common::RaisedArea;
 
 /// What is drawn between `begin` and `finish` is moved by `finish`.
 pub(super) struct HudShift {

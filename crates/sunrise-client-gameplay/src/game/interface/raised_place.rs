@@ -296,6 +296,12 @@ impl ClientGame<'_> {
         None
     }
 
+    /// Done in the Raised editor: pocket closed its PvP editor here and saved;
+    /// that editor state has no home yet (see `raised_place`).
+    fn close_hud_editor(&mut self) {
+        // Starling TODO(sunrise-sync): editor state not rewired yet.
+    }
+
     /// How far the HUD's own area is from the menu's, where the editor draws and the cursor is.
     fn raised_offset(&self) -> [f32; 2] {
         let hud = self.common.ui.raised_area.origin;
@@ -348,7 +354,7 @@ impl ClientGame<'_> {
                 continue;
             }
             if !right && self.raised_tool_ready(tool) {
-                self.client.audio.play_button_click();
+                self.client.audio.0.play_button_click();
                 self.raised_tool(tool);
             }
             return;

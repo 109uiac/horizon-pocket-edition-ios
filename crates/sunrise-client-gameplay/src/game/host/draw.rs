@@ -62,7 +62,6 @@ impl DrawContext for GameDrawContext<'_, '_> {
             .native_fill_gradient(self.surface, rect, top, bottom);
     }
     #[inline]
-            .native_fill_gradient(&mut *self.surface, rect, top, bottom)
     fn sprite(&mut self, name: &str, src: [f32; 4], dst: [f32; 4], tint: Option<u32>) -> bool {
         self.game
             .native_sprite(&mut *self.surface, name, src, dst, tint)

@@ -255,9 +255,15 @@ impl crate::game::ClientGame<'_> {
     // The plain library builds (the Android job) do not include the mixins that call this
     // (punchy's F12 deep link); the game package with mods does, so it is not dead there.
     #[allow(dead_code)]
-    pub(in crate::game) fn open_native_mod_settings(&mut self, mod_id: &str) -> bool {
-        self.list_old_native_mods();
+    pub(in crate::game) fn open_native_mod_settings(
+        &mut self,
+        lp: &mut crate::game::ClientTurn,
+        mod_id: &str,
+    ) -> bool {
+        // TODO(sunrise-sync): pocket refreshed the legacy native pages here
+        // (`list_old_native_mods`); the Sunrise options UI reads rows itself.
         let Some(index) = self
+            .client
             .settings
             .mods
             .installed
@@ -266,7 +272,7 @@ impl crate::game::ClientGame<'_> {
         else {
             return false;
         };
-        self.open_options_at(false, Page::NativeMod(index));
+        self.open_options_at(lp, false, Page::NativeMod(index));
         true
     }
 
@@ -821,8 +827,8 @@ impl crate::game::ClientGame<'_> {
                 }
                 Event::ListMods => {
                     self.list_copied_native_mods();
-                    // Starling: the old mods' buttons as they are now (native_compat.rs).
-                    self.refresh_old_native_pages();
+                    // TODO(sunrise-sync): pocket refreshed its legacy native pages
+                    // here (`refresh_old_native_pages`, native_compat.rs).
                     // Starling: every code mod's page with its config files' values or its
                     // On switch, so each has settings (auto_settings.rs).
                     self.auto_settings_all();

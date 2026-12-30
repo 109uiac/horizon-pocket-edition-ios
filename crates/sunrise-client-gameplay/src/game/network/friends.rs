@@ -88,6 +88,7 @@ impl ClientGame<'_> {
         }
         let port = self.lan_port().ok_or("the world isn't open to LAN")?;
         let host = match Host::start(HostConfig {
+            tunnel: None,
             lan: std::net::SocketAddr::from(([127, 0, 0, 1], port)),
             protocol: PROTOCOL_VERSION,
             game: GAME_VERSION.to_owned(),
@@ -366,6 +367,7 @@ impl ClientGame<'_> {
             copied: s
                 .copied
                 .is_some_and(|t| t.elapsed() < Duration::from_secs(2)),
+            voice: None,
         }
     }
 

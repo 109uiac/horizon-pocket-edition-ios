@@ -80,6 +80,8 @@ pub mod graphics;
 pub mod graphics_style;
 pub mod graphics_ui;
 pub mod hdr_calibration;
+pub mod jetsam;
+pub mod pvp_hud;
 pub mod hud;
 pub mod hud_kit;
 pub mod hud_layout;

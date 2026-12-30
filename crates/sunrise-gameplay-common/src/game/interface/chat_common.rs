@@ -50,6 +50,21 @@ pub struct WorldCommandState {
     pub difficulty: u8,
     /// The prepared resources before resource packs are layered on.
     pub vanilla_root: std::path::PathBuf,
+    /// Raised HUD editor: the boxes seen this frame, by layer id.
+    pub raised_seen: Vec<(String, [f32; 4])>,
+    /// Where the HUD's own area stands while Raised's editor is open.
+    pub raised_area: RaisedArea,
+}
+
+/// Where the HUD's own area stands while Raised's editor is open (`raised_hud.rs`): the HUD lays
+/// itself out in the screen less its safe margins, and less of its height where the hotbar is
+/// drawn bigger.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct RaisedArea {
+    /// Its top left corner in the window's GUI pixels.
+    pub origin: [f32; 2],
+    /// The size the layers lay out in.
+    pub size: [f32; 2],
 }
 
 /// The ids `build_registries` lists from the prepared resources' folders (cached per root).

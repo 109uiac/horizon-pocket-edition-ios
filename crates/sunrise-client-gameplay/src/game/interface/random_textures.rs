@@ -19,13 +19,10 @@ impl ClientGame<'_> {
             .random_textures
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let random_models = res
-            .mob_data()
-            .cem
-            .read()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .has_random_models();
-        if textures.is_empty() && !random_models {
+        // TODO(sunrise-sync): pocket also ticked while CEM random models exist
+        // (`res.mob_data().cem.has_random_models()`); that needs a RenderDataSource
+        // for ClientResources, not ported yet.
+        if textures.is_empty() {
             return;
         }
         for key in self.client.replica_store.iter_live_keys() {

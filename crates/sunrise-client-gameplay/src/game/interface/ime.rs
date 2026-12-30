@@ -367,7 +367,7 @@ impl crate::game::ClientGame<'_> {
         if self.ai_panel_typing() {
             // The AI panel is an in-game overlay: handle it before screen-specific routing.
             self.ai_panel_type_text(text);
-            return;
+            return true;
         }
         if self.dialog_type(text) {
             return true;

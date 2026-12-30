@@ -325,13 +325,6 @@ impl Game<'_> {
             ));
             return;
         }
-        // Wait for the render deadline, not for input. UIKit can deliver touches,
-        // timers and Core Animation transactions even with a 10 FPS game cap.
-        #[cfg(target_os = "ios")]
-        if let Some(deadline) = self.ios_next_frame.filter(|d| *d > Instant::now()) {
-            event_loop.set_control_flow(ControlFlow::WaitUntil(deadline));
-            return;
-        }
         // UIKit can coalesce request_redraw to one event per refresh. Drive one
         // frame per event-loop turn while focused, yielding to touches between draws.
         let direct_render = cfg!(target_os = "ios")
@@ -368,11 +361,16 @@ impl Game<'_> {
         }
         // Consume the last frame's result: a hidden compositor may stop sending
         // redraws altogether, leaving a successful result stale indefinitely.
-        event_loop.set_control_flow(event_loop::redraw_flow(
+        let flow = event_loop::redraw_flow(
             &mut self.frame_drawn,
             self.options.offscreen,
             Instant::now(),
-        ));
+        );
+        match flow {
+            ControlFlow::Poll => self.frame_diag.polls += 1,
+            _ => self.frame_diag.waits += 1,
+        }
+        event_loop.set_control_flow(flow);
     }
 }
 
@@ -522,7 +520,9 @@ impl ApplicationHandler for Game<'_> {
         // Every event-loop pass, drawn or not: a window that stops redrawing (a lost
         // device, an occluded window) must still end after a server crash.
         self.exit_after_server_crash();
+        let diag_at = Instant::now();
         self.idle(event_loop);
+        self.frame_diag.idle(diag_at.elapsed());
     }
     /// The system is short of memory (iOS's warning): shed a notch at once when the guard is
     /// on. The app already gave the free pages back before this runs (`app.rs`).

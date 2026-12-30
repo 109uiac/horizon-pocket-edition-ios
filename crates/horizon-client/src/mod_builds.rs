@@ -1,4 +1,4 @@
-//! Horizon PE's mod builds, the app's side (game/pocket/native_builds_ios.rs draws and follows
+//! Starling's mod builds, the app's side (game/pocket/native_builds_ios.rs draws and follows
 //! them): what is asked of the mod builds service (packaging/mod-builds-worker) and what it
 //! answers.
 //!
@@ -56,28 +56,83 @@ fn buildable_in(
     Some((of.to_owned(), mods))
 }
 
+/// [`buildable`]'s list this app was built with, ready at once: the catalog's first answer
+/// never waits on the network.
+static BUILTIN: std::sync::OnceLock<std::collections::BTreeMap<String, String>> =
+    std::sync::OnceLock::new();
+/// [`buildable`]'s refreshed list, once the background fetch has landed.
+static FETCHED: std::sync::OnceLock<std::collections::BTreeMap<String, String>> =
+    std::sync::OnceLock::new();
+static FETCHING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Runs `refresh` on a thread of its own the first time `started` flips, and never again this
+/// process, so a list refresh cannot hold up whoever asked. A thread that cannot start leaves
+/// the flag clear, and the next ask tries again.
+fn refresh_once(started: &'static std::sync::atomic::AtomicBool, refresh: fn()) {
+    use std::sync::atomic::Ordering;
+    if started
+        .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+        .is_err()
+    {
+        return;
+    }
+    if std::thread::Builder::new()
+        .name("catalog refresh".into())
+        .spawn(refresh)
+        .is_err()
+    {
+        started.store(false, Ordering::SeqCst);
+    }
+}
+
+/// The mods of `mods` with the SDK mods of the registry this app carries added by id and
+/// version (a registry version of a mod the list names wins over the list's, as a collect
+/// into the map would leave it).
+fn with_sdk(
+    mods: std::collections::BTreeMap<String, String>,
+) -> std::collections::BTreeMap<String, String> {
+    let mut mods = mods;
+    for p in local_sdk() {
+        if let Some(id) = p["id"].as_str() {
+            let version = p["version"].as_str().unwrap_or_default().to_owned();
+            mods.insert(id.to_owned(), version);
+        }
+    }
+    mods
+}
+
+fn builtin_buildable() -> &'static std::collections::BTreeMap<String, String> {
+    BUILTIN.get_or_init(|| with_sdk(buildable_in(BUILDABLE, None).unwrap_or_default().1))
+}
+
+/// The repository's list for this engine, fetched; the built-in one when it cannot be had.
+fn fetch_buildable() -> std::collections::BTreeMap<String, String> {
+    let (engine, built_with) = buildable_in(BUILDABLE, None).unwrap_or_default();
+    let url = format!(
+        "https://raw.githubusercontent.com/{}/main/packaging/ios/catalog-buildable.json",
+        crate::ios_releases::REPOSITORY
+    );
+    let mods = fetched(&url)
+        .and_then(|text| buildable_in(&text, Some(&engine)))
+        .map_or(built_with, |(_, newer)| newer);
+    with_sdk(mods)
+}
+
+fn refresh_buildable() {
+    let _ = FETCHED.set(fetch_buildable());
+}
+
 /// The catalog's native mods a build of this app can take, by id, each with the version the
 /// check compiled (the catalog installs that one, not a newer one nobody checked): the list the
-/// app was built with, or the repository's newer one for the same engine (mods published since),
-/// asked for once. It blocks: the catalog asks from its search thread.
+/// app was built with, refreshed in the background by the repository's newer one for the same
+/// engine (mods published since), asked for once. Until the refresh lands the built-in list
+/// answers, so a slow network cannot leave the catalog loading.
 pub fn buildable() -> &'static std::collections::BTreeMap<String, String> {
-    LIST.get_or_init(|| {
-        let (engine, built_with) = buildable_in(BUILDABLE, None).unwrap_or_default();
-        let url = format!(
-            "https://raw.githubusercontent.com/{}/main/packaging/ios/catalog-buildable.json",
-            crate::ios_releases::REPOSITORY
-        );
-        fetched(&url)
-            .and_then(|text| buildable_in(&text, Some(&engine)))
-            .map_or(built_with, |(_, newer)| newer)
-            .into_iter()
-            .chain(local_sdk().into_iter().filter_map(|p| {
-                let id = p["id"].as_str()?.to_owned();
-                let version = p["version"].as_str().unwrap_or_default().to_owned();
-                Some((id, version))
-            }))
-            .collect()
-    })
+    if let Some(fetched) = FETCHED.get() {
+        return fetched;
+    }
+    refresh_once(&FETCHING, refresh_buildable);
+    builtin_buildable()
 }
 
 /// A small file of the repository's, as text; None when it can't be had.
@@ -105,37 +160,43 @@ fn content_in(text: &str) -> Option<std::collections::BTreeMap<String, String>> 
     checked_in(&list, |_| true)
 }
 
-/// The catalog's content mods this app runs, by id, each with the version that was checked (the
-/// catalog installs that one: a newer one may carry code): the repository's list (mods published
-/// since the app was built), else the one the app was built with, asked for once. None when
-/// neither reads: then nothing is known, and nothing is to be hidden for it. It blocks: the
-/// catalog asks from its search thread.
-pub fn runnable_content() -> Option<&'static std::collections::BTreeMap<String, String>> {
-    static LIST: std::sync::OnceLock<Option<std::collections::BTreeMap<String, String>>> =
-        std::sync::OnceLock::new();
-    LIST.get_or_init(|| {
-        let url = format!(
-            "https://raw.githubusercontent.com/{}/main/packaging/ios/catalog-content.json",
-            crate::ios_releases::REPOSITORY
-        );
-        fetched(&url)
-            .and_then(|text| content_in(&text))
-            .or_else(|| content_in(CONTENT))
-    })
-    .as_ref()
+/// The catalog's content mods this app was built with, ready at once.
+static CONTENT_BUILTIN: std::sync::OnceLock<Option<std::collections::BTreeMap<String, String>>> =
+    std::sync::OnceLock::new();
+/// The repository's content list, once the background refresh has fetched it.
+static CONTENT_FETCHED: std::sync::OnceLock<std::collections::BTreeMap<String, String>> =
+    std::sync::OnceLock::new();
+static CONTENT_FETCHING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The repository's content list, fetched; kept only when it reads, so a failed refresh
+/// changes nothing.
+fn refresh_content() {
+    let url = format!(
+        "https://raw.githubusercontent.com/{}/main/packaging/ios/catalog-content.json",
+        crate::ios_releases::REPOSITORY
+    );
+    if let Some(mods) = fetched(&url).and_then(|text| content_in(&text)) {
+        let _ = CONTENT_FETCHED.set(mods);
+    }
 }
 
-/// [`buildable`]'s list, once it was asked for.
-static LIST: std::sync::OnceLock<std::collections::BTreeMap<String, String>> =
-    std::sync::OnceLock::new();
+/// The catalog's content mods this app runs, by id, each with the version that was checked (the
+/// catalog installs that one: a newer one may carry code): the repository's list (mods published
+/// since the app was built) once the background refresh has it, else the one the app was built
+/// with. None when the built-in list does not read and the refresh has not landed: then nothing
+/// is known, and nothing is to be hidden for it.
+pub fn runnable_content() -> Option<&'static std::collections::BTreeMap<String, String>> {
+    if let Some(fetched) = CONTENT_FETCHED.get() {
+        return Some(fetched);
+    }
+    refresh_once(&CONTENT_FETCHING, refresh_content);
+    CONTENT_BUILTIN.get_or_init(|| content_in(CONTENT)).as_ref()
+}
 
-/// [`buildable`] without the network, for what is drawn: the list the catalog asked for, if it
-/// has, else the one the app was built with.
+/// [`buildable`] without waiting for the network, for what is drawn: the refreshed list if the
+/// background fetch has landed, else the one this app was built with.
 pub fn buildable_known() -> &'static std::collections::BTreeMap<String, String> {
-    static OWN: std::sync::OnceLock<std::collections::BTreeMap<String, String>> =
-        std::sync::OnceLock::new();
-    LIST.get()
-        .unwrap_or_else(|| OWN.get_or_init(|| buildable_in(BUILDABLE, None).unwrap_or_default().1))
+    FETCHED.get().unwrap_or_else(builtin_buildable)
 }
 
 /// A newer registry entry is not proof the release can compile that version.
@@ -165,7 +226,7 @@ pub struct Older {
     /// It needs the whole game compiled with it ([`FULL_MINUTES`]), not the 5-minute build: a
     /// build with it is that long, whatever else it has.
     pub full: bool,
-    /// Horizon PE: listed in the Catalog's own HNMod channel (older-mods.json's
+    /// Starling: listed in the Catalog's own HNMod channel (older-mods.json's
     /// `"channel": "hnmod"`: the .hnmod mods made for this edition), not under Older.
     pub hnmod: bool,
 }
@@ -280,7 +341,7 @@ pub fn phone_catalog() -> String {
 /// repository (a Mods edition mod's, packaged) is downloaded from the branch or tag the app was
 /// built from, which has it.
 ///
-/// Horizon PE: the repository too (`{repo}`): the one the app was built from (`HORIZON_IOS_REPO`,
+/// Starling: the repository too (`{repo}`): the one the app was built from (`HORIZON_IOS_REPO`,
 /// ios.yml's), whose branch has the files, else the upstream one. And in the game's language:
 /// an entry's Vietnamese name, summary and description (`name_vi`, ...) while it is Vietnamese,
 /// its English otherwise and for whatever has no Vietnamese.
@@ -334,7 +395,7 @@ fn in_vietnamese(text: String) -> String {
     serde_json::to_string(&index).unwrap_or(text)
 }
 
-/// Horizon PE: the repository this port came from, whose files an app built elsewhere reads.
+/// Starling: the repository this port came from, whose files an app built elsewhere reads.
 pub const UPSTREAM_REPO: &str = "shopifygav222/horizon-pocket-edition-ios";
 
 /// Whether the game's language is Vietnamese (`vi_vn`).
@@ -639,10 +700,10 @@ pub const FULL_MINUTES: &str = "30 to 60";
 /// ([`USUAL_MINUTES`], [`FULL_MINUTES`]; a test keeps them the same).
 pub const OLDER_TAG: &str = "OLDER · 5 MIN";
 pub const OLDER_FULL_TAG: &str = "OLDER · 30-60 MIN";
-/// Horizon PE: the same for a mod of the HNMod channel ([`Older::hnmod`]).
+/// Starling: the same for a mod of the HNMod channel ([`Older::hnmod`]).
 pub const HNMOD_TAG: &str = "HNMOD · 5 MIN";
 pub const HNMOD_FULL_TAG: &str = "HNMOD · 30-60 MIN";
-/// Horizon PE: older-mods.json's `channel` of the Catalog's HNMod channel.
+/// Starling: older-mods.json's `channel` of the Catalog's HNMod channel.
 pub const HNMOD_CHANNEL: &str = "hnmod";
 
 /// What the Mods page says while a build waits its turn, `minutes` after it was asked for.
@@ -1187,7 +1248,7 @@ mod tests {
         assert!(packaged >= 26, "only {packaged} packaged mods");
     }
 
-    /// Horizon PE: in Vietnamese every older mod's entry has its own name, summary and page
+    /// Starling: in Vietnamese every older mod's entry has its own name, summary and page
     /// (packaging/ios/registry/older-descriptions-vi.json), the same mod and file as in English,
     /// still an index the catalog reads; a field without Vietnamese stays English.
     #[test]
@@ -1224,7 +1285,7 @@ mod tests {
         assert_eq!(in_vietnamese("not json".into()), "not json");
     }
 
-    /// Horizon PE: the Catalog's HNMod channel lists the .hnmod mods made for this edition, each
+    /// Starling: the Catalog's HNMod channel lists the .hnmod mods made for this edition, each
     /// with its file kept here and the channel's tag in the catalog, and nothing else.
     #[test]
     fn the_hnmod_channel_lists_this_editions_hnmods() {
@@ -1266,7 +1327,7 @@ mod tests {
         assert!(HNMOD_TAG.starts_with("HNMOD · ") && HNMOD_FULL_TAG.ends_with("30-60 MIN"));
     }
 
-    /// Horizon PE: a file this repository keeps is downloaded from the repository the app was
+    /// Starling: a file this repository keeps is downloaded from the repository the app was
     /// built from, or the upstream one: never a `{repo}` left in an address.
     #[test]
     fn the_older_mods_files_name_a_repository() {
@@ -1331,7 +1392,7 @@ mod tests {
         for (id, older) in list {
             assert!(names_a_mod(id, &older.version), "{id}@{}", older.version);
         }
-        // Left out by the owner: never offered. Horizon PE: this fork's owner listed
+        // Left out by the owner: never offered. Starling: this fork's owner listed
         // toggle_sprint, eatinganimation and fence_perch again (tools/older_mods_list.py).
         assert!(!list.contains_key("serverify"), "serverify");
     }

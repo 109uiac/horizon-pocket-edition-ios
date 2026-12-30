@@ -196,6 +196,13 @@ impl Game<'_> {
                 (p.position.x.floor() as i32) >> 4,
                 (p.position.z.floor() as i32) >> 4,
             );
+            // What is being looked at lights and meshes first (the
+            // streamer's view ordering); a turn lands on the next plan.
+            let yaw = f64::from(p.yaw).to_radians();
+            self.streaming.set_view(
+                [p.position.x as f32, p.position.z as f32],
+                [-yaw.sin() as f32, yaw.cos() as f32],
+            );
         }
         horizon_client::spans::time("tick_pregen", || self.tick_pregen());
         // A headless game has nothing to draw sections with: like a server's, they aren't
@@ -365,8 +372,26 @@ impl Game<'_> {
                     .player
                     .as_ref()
                     .map_or(4, |p| ((p.position.y - bottom) / 16.0).floor() as i32);
-                let far = |k: &(i32, i32, i32)| {
-                    (k.0 - centre.0).pow(2) + (k.1 - cam_y).pow(2) + (k.2 - centre.1).pow(2)
+                // Nearest first — and what is being looked at ahead of the
+                // rest: uploads the camera faces (or that are within 48
+                // blocks) go before what is behind, so a turn shows at once.
+                let view = self.player.as_ref().map(|p| {
+                    let yaw = f64::from(p.yaw).to_radians();
+                    (p.position.x, p.position.z, -yaw.sin(), yaw.cos())
+                });
+                let ahead = |k: &(i32, i32, i32)| {
+                    let far =
+                        (k.0 - centre.0).pow(2) + (k.1 - cam_y).pow(2) + (k.2 - centre.1).pow(2);
+                    let Some((ox, oz, fx, fz)) = view else {
+                        return (0, far);
+                    };
+                    let dx = f64::from(k.0 * 16 + 8) - ox;
+                    let dz = f64::from(k.2 * 16 + 8) - oz;
+                    if dx * dx + dz * dz <= 48.0 * 48.0 {
+                        return (0, far);
+                    }
+                    let dot = (dx * fx + dz * fz) / (dx * dx + dz * dz).sqrt();
+                    (if dot >= 0.087_155_74 { 0 } else { 1 }, far)
                 };
                 // Partition once instead of sorting hundreds of deferred meshes every frame.
                 // Only consume the sorted suffix; recompute distance next frame as we move.
@@ -376,9 +401,9 @@ impl Game<'_> {
                     0
                 };
                 if first > 0 {
-                    pending.select_nth_unstable_by_key(first, |(k, _)| std::cmp::Reverse(far(k)));
+                    pending.select_nth_unstable_by_key(first, |(k, _)| std::cmp::Reverse(ahead(k)));
                 }
-                pending[first..].sort_unstable_by_key(|(k, _)| std::cmp::Reverse(far(k)));
+                pending[first..].sort_unstable_by_key(|(k, _)| std::cmp::Reverse(ahead(k)));
                 let (limit, budget) = if budgeted {
                     (
                         g.chunk_updates as usize,

@@ -119,6 +119,24 @@ pub struct Manifest {
     /// Free-form values other mods read through `PackageInfo::property`.
     #[serde(default)]
     pub properties: std::collections::BTreeMap<String, Property>,
+    /// The Java mod this one ports (`ported_from = { id = "chat_heads", version = "1.3.4",
+    /// license = "MPL-2.0", url = "https://modrinth.com/mod/chat-heads" }`): a native port's
+    /// origin, so the package reads whatever the registry published it with.
+    #[serde(default)]
+    pub ported_from: Option<PortedFrom>,
+}
+
+/// A port's origin: the Java mod (`id` as its Modrinth slug), the version it ports, its
+/// licence and the page it comes from. Pure attribution — nothing loads from it.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct PortedFrom {
+    pub id: String,
+    pub version: String,
+    #[serde(default)]
+    pub license: String,
+    #[serde(default)]
+    pub url: String,
 }
 
 /// The most `[properties]` keys a manifest may declare.
@@ -899,6 +917,19 @@ impl Package {
 
     /// Read a flat `.hmod` or project folder, without executing native code.
     pub fn read(path: &Path) -> Result<Self, String> {
+        Self::read_mode(path, false)
+    }
+
+    /// Read a package folder for its manifest and icon alone, without walking its content
+    /// tree: the compiled mods' inventory at a start only needs each manifest's identity, and
+    /// an app carrying the whole catalog would otherwise stat every file of every mod it
+    /// ships, on or off, before the resource loader starts. A file package still reads in
+    /// full. Content is validated by [`Self::read`] when it is loaded.
+    pub fn read_manifest(path: &Path) -> Result<Self, String> {
+        Self::read_mode(path, true)
+    }
+
+    fn read_mode(path: &Path, manifest_only: bool) -> Result<Self, String> {
         let metadata = std::fs::symlink_metadata(path).map_err(|e| e.to_string())?;
         let mut icon = None;
         let mut has_cargo = false;
@@ -945,8 +976,12 @@ impl Package {
             }
             check_folder_file(path, MANIFEST)?;
             has_wasm = std::fs::symlink_metadata(path.join(WASM)).is_ok();
-            for (name, _) in crate::content::folder_files(path)? {
-                check_folder_file(path, &name)?;
+            // Walking the content tree names every file the package carries: needed to load
+            // it, not to know it. A manifest-only read skips both the walk and its checks.
+            if !manifest_only {
+                for (name, _) in crate::content::folder_files(path)? {
+                    check_folder_file(path, &name)?;
+                }
             }
             let mut text = String::new();
             std::fs::File::open(path.join(MANIFEST))
@@ -975,17 +1010,21 @@ impl Package {
             }
         };
         let mut package = Self::from_parts(&toml, icon, has_cargo, has_source, has_wasm)?;
-        match std::fs::File::open(path.join(crate::layouts::FILE)) {
-            Ok(file) => {
-                check_folder_file(path, crate::layouts::FILE)?;
-                package.layouts = crate::layouts::Layouts::read(file)?;
+        // The layouts and the wasm hash belong to loading the content, not to its identity:
+        // a manifest-only read leaves both for the full read that loads the mod.
+        if !manifest_only {
+            match std::fs::File::open(path.join(crate::layouts::FILE)) {
+                Ok(file) => {
+                    check_folder_file(path, crate::layouts::FILE)?;
+                    package.layouts = crate::layouts::Layouts::read(file)?;
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                Err(e) => return Err(format!("layouts.json: {e}")),
             }
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-            Err(e) => return Err(format!("layouts.json: {e}")),
-        }
-        if let Some(wasm) = &package.manifest.wasm {
-            let bytes = std::fs::read(path.join(WASM)).map_err(|e| format!("{WASM}: {e}"))?;
-            wasm.check(&bytes).map_err(|e| e.to_string())?;
+            if let Some(wasm) = &package.manifest.wasm {
+                let bytes = std::fs::read(path.join(WASM)).map_err(|e| format!("{WASM}: {e}"))?;
+                wasm.check(&bytes).map_err(|e| e.to_string())?;
+            }
         }
         Ok(package)
     }
@@ -1636,6 +1675,21 @@ capabilities = ["registries"]
             accepted.is_empty(),
             "accepted unknown native fields: {accepted:?}"
         );
+    }
+
+    #[test]
+    fn a_ports_origin_reads_and_is_kept_as_attribution() {
+        // chat_heads 0.1.1 in the registry ships exactly this; refusing it isolated every
+        // built-in package on device (the launcher's "isolating invalid built-in packages").
+        let manifest = Manifest::parse(&format!(
+            "{EXAMPLE}ported_from = {{ id = 'chat_heads', version = '1.3.4', license = 'MPL-2.0', url = 'https://modrinth.com/mod/chat-heads' }}\n"
+        ))
+        .unwrap();
+        let port = manifest.ported_from.unwrap();
+        assert_eq!(port.id, "chat_heads");
+        assert_eq!(port.version, "1.3.4");
+        assert_eq!(port.license, "MPL-2.0");
+        assert_eq!(port.url, "https://modrinth.com/mod/chat-heads");
     }
 
     #[test]

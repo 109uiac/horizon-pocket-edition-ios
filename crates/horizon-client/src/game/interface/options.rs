@@ -233,7 +233,7 @@ impl Game<'_> {
         (b.width, b.height)
     }
     /// Opens Options at the native mod `mod_id`'s own settings page (its keys and buttons), the
-    /// page its Mods row's Settings opens; a mod's settings key deep-links here (Horizon PE).
+    /// page its Mods row's Settings opens; a mod's settings key deep-links here (Starling).
     /// Whether the mod's page opened.
     // The plain library builds (the Android job) do not include the mixins that call this
     // (punchy's F12 deep link); the game package with mods does, so it is not dead there.
@@ -978,9 +978,9 @@ impl Game<'_> {
                 }
                 Event::ListMods => {
                     self.list_copied_native_mods();
-                    // Horizon PE: the old mods' buttons as they are now (native_compat.rs).
+                    // Starling: the old mods' buttons as they are now (native_compat.rs).
                     self.refresh_old_native_pages();
-                    // Horizon PE: every code mod's page with its config files' values or its
+                    // Starling: every code mod's page with its config files' values or its
                     // On switch, so each has settings (auto_settings.rs).
                     self.auto_settings_all();
                     self.ui.options.layout_changed();
@@ -1013,7 +1013,7 @@ impl Game<'_> {
                     #[cfg(any(target_os = "android", target_os = "ios"))]
                     crate::android::restart_app();
                 }
-                // Horizon PE: the page is laid out again from what the mod says now, so a
+                // Starling: the page is laid out again from what the mod says now, so a
                 // button shows its new value as soon as it is pressed.
                 Event::NativeSettings(i) => {
                     self.native_settings_refresh(i);
@@ -1379,7 +1379,7 @@ impl Game<'_> {
     fn display_paced(&mut self, limit: i32) {
         use horizon_client::window::CapPacing;
         use std::sync::{Mutex, PoisonError};
-        // Horizon PE: a cap of half the screen's highest rate is held the screen's way while
+        // Starling: a cap of half the screen's highest rate is held the screen's way while
         // frames fit it, the timer's once they miss it (`window::CapPacing`; kept between starts).
         static PACING: Mutex<Option<CapPacing>> = Mutex::new(None);
         let highest = self
@@ -1435,7 +1435,7 @@ impl Game<'_> {
         pacing.started(std::time::Instant::now());
     }
 
-    /// Horizon PE: what `display_paced`'s frame cap pacing (`window::CapPacing`) is told of this
+    /// Starling: what `display_paced`'s frame cap pacing (`window::CapPacing`) is told of this
     /// frame: a world in play (no screen over it, not paused, the app in front), the world and
     /// dimension it is, and the shader pack drawing it (`""`: none). (Built everywhere, so every
     /// build's lint reads it; iOS alone asks.)
@@ -1467,7 +1467,7 @@ impl Game<'_> {
         (counting, scene.finish(), pack)
     }
 
-    /// Horizon PE, iOS: asks the screen for `rate` (`window::CapPacing::rate`: the frame cap's,
+    /// Starling, iOS: asks the screen for `rate` (`window::CapPacing::rate`: the frame cap's,
     /// twice it with frame generation, or the highest), when that changes; asked again each frame
     /// until iOS takes it (its display link is made as the game starts).
     #[cfg(target_os = "ios")]
@@ -1518,15 +1518,13 @@ impl Game<'_> {
                 );
             }
             self.display_paced(cap);
-            if self.focused && self.window.is_some() && !self.options.offscreen {
-                self.ios_next_frame = (1..260).contains(&cap).then(|| {
-                    self.previous + std::time::Duration::from_secs_f64(1.0 / f64::from(cap))
-                });
-                return;
-            }
-            self.ios_next_frame = None;
+            // Starling: pace in the limiter below, inside the frame, as the game always did.
+            // Holding the frame for the event loop's WaitUntil instead (`ios_next_frame`)
+            // left the game at a few fps on device: the wait's wake did not hand the loop a
+            // redrawn frame in time, and every wake cost a whole extra, empty turn.
             cap
         };
+        let diag_at = std::time::Instant::now();
         match self.settings.horizon.pacing {
             horizon_client::graphics::Pacing::Precise => {
                 horizon_client::window::end_frame(&mut self.limiter, limit, &mut self.frame_clock)
@@ -1536,6 +1534,7 @@ impl Game<'_> {
                 horizon_client::window::end_frame_on_grid(&mut self.limiter, limit, &mut clock);
             }
         }
+        self.frame_diag.limiter(diag_at.elapsed());
     }
 }
 

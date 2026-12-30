@@ -6823,7 +6823,7 @@ impl Renderer {
         });
         let stride = std::mem::size_of::<TerrainVertex>() as u64;
         if solid_slots > 0 {
-            // Horizon PE: a compact section's quads keep their sources too, one a record
+            // Starling: a compact section's quads keep their sources too, one a record
             // (Starling 0.9.0 wrote none for them, so under a shader pack every solid block
             // reached the pack unnamed: `mc_Entity` -1, and leaves and plants stood still).
             self.arena.write_sources(
@@ -8976,6 +8976,14 @@ impl Renderer {
             Some(wgpu::CurrentSurfaceTexture::Success(f)) => (Some(f), false),
             Some(wgpu::CurrentSurfaceTexture::Suboptimal(f)) => (Some(f), true),
             Some(wgpu::CurrentSurfaceTexture::Timeout | wgpu::CurrentSurfaceTexture::Occluded) => {
+                // Starling: a surface that cannot hand out a drawable stalls every frame
+                // that waits on it; count the stalls so the log names them.
+                use std::sync::atomic::{AtomicU64, Ordering};
+                static MISSED: AtomicU64 = AtomicU64::new(0);
+                let missed = MISSED.fetch_add(1, Ordering::Relaxed) + 1;
+                if missed % 120 == 0 {
+                    log::warn!("Horizon renderer: surface acquire timed out {missed} times");
+                }
                 return Ok(false);
             }
             Some(wgpu::CurrentSurfaceTexture::Outdated) => {
@@ -14467,7 +14475,7 @@ mod tests {
         assert_ne!(on, off);
         assert_ne!(off, unknown);
     }
-    /// Horizon PE: an iOS screen's white is 80 in HDR output's scale, its peak the headroom.
+    /// Starling: an iOS screen's white is 80 in HDR output's scale, its peak the headroom.
     #[test]
     fn an_ios_screen_reports_its_white_and_headroom() {
         let info = |current, potential| wgpu::DisplayHdrInfo {
@@ -16072,7 +16080,7 @@ impl DisplayReading {
         surface.map_or_else(Self::default, |s| Self::os(&s.display_hdr_info(adapter)))
     }
     fn os(info: &wgpu::DisplayHdrInfo) -> Self {
-        // Horizon PE: an iPhone's or iPad's screen says how far over its white it can go.
+        // Starling: an iPhone's or iPad's screen says how far over its white it can go.
         #[cfg(target_os = "ios")]
         {
             Self {
@@ -16093,7 +16101,7 @@ impl DisplayReading {
         }
     }
 }
-/// Horizon PE: what an iOS screen's headroom means in HDR output's scale. Metal's extended range
+/// Starling: what an iOS screen's headroom means in HDR output's scale. Metal's extended range
 /// shows 1.0 as the screen's own white, whatever the brightness slider makes that, and scRGB
 /// output writes paper white as its nits over 80: so paper white is 80, and the peak is 80 times
 /// the headroom. The headroom in use now where there is some (it falls as the screen is turned

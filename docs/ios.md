@@ -1,13 +1,13 @@
-# Horizon Pocket Edition (iOS)
+# Starling (iOS)
 
-Horizon Pocket Edition ("Horizon PE" under its icon) is an unofficial iOS port of Horizon, Minecraft:
+Starling (iOS) ("Starling iOS" under its icon) is an unofficial iOS port of Horizon, Minecraft:
 Java Edition rewritten in Rust, based on Starling 0.8.0, Horizon's Android port (see `IOS-SYNC.md` for
 how it follows Starling). It has Starling's phone features: the same setup, title screen, control system, accounts, skins, catalog and
 Diagnostics as the Android app. GitHub Actions builds it (`.github/workflows/ios.yml`); the IPA is
 unsigned, so install it with a sideloading tool that signs it for your device.
 
-It comes in two editions, both listed with their downloads in the README: **Horizon PE** (branch
-`main`) and **Horizon PE: Shared Worlds** (branch `shared-worlds`), which adds shared worlds and
+It comes in two editions, both listed with their downloads in the README: **Starling** (branch
+`main`) and **Starling: Shared Worlds** (branch `shared-worlds`), which adds shared worlds and
 voice chat ([shared-worlds.md](shared-worlds.md)). Everything on this page is true of both.
 
 What differs from Android, because iOS does not allow it or does it another way:
@@ -16,7 +16,7 @@ What differs from Android, because iOS does not allow it or does it another way:
   did not ship with. Instead they are compiled into the app itself (below).
 - **Game files** are downloaded from Mojang and checked as on Android, then laid out from tables
   the app carries instead of being prepared with Java.
-- **Your game folder** is the app's Documents: "Horizon PE" under On My iPhone in the Files app.
+- **Your game folder** is the app's Documents: "Starling iOS" under On My iPhone in the Files app.
 - **Updates** come as a new IPA. When a newer release of the app's own edition is out, a card
   over the title screen offers it (Update, Tomorrow, No): Update downloads the release's IPA,
   checks it against the SHA-256 GitHub gives, and opens the share sheet on it for the sideloading
@@ -75,9 +75,15 @@ From 1.1.0 the game asks for that build itself. You need no GitHub account, no f
    starts.
 4. Press **Install...**: the share sheet opens with the .ipa; pick **SideStore**, **AltStore**,
    **LiveContainer** or the app you sideload with (**Save to Files** keeps a copy instead). It
-   installs over Horizon PE: the same app. Options > Mods lists the mods that are in it; each
+   installs over Starling: the same app. Options > Mods lists the mods that are in it; each
    turns off there like any other, without building again. The downloaded .ipa is deleted once
    the new app runs, or when you press Dismiss.
+
+The game starts with the mods that are on and what those require (`Runtime::switched_on`): one that is off
+loads nothing at all, so what is wrong with it cannot stop the start of a player who never installed it. One
+turned on while the game runs joins at the next start, and Play then asks to open the app again.
+`start-check.yml` plays an app with every mod of `ONE-BUILD-RECIPE.txt` in it on Linux: all of them off, then
+each one on by itself.
 
 A build has every catalog mod turned on in the folder, and keeps the mods this app already has
 that are still on. A mod turned off stops at once; the Mods page then offers a build without it,
@@ -142,7 +148,9 @@ release that is already out is built this way too.
   prepared on Linux once and kept as `older-prep-<commit>-<built-in mods>-<recipe>`, then compiled
   on a Mac once and kept as `older-base-...` like the plain game, both for 90 days, and taken by the
   same rule. A build then makes only the chosen mods' patched functions (`tools/older_mod_apply.sh`)
-  and compiles those and the program. One `full` mod makes the whole build `mod-build`'s. Their
+  and compiles those and the program. One `full` mod makes the whole build `mod-build`'s. A mod whose
+  author took its file down (404) is left out of the preparation, and only a build that asks for that
+  mod is refused; any other failed download still stops the build. Their
   Catalog entries (`packaging/ios/registry/older-catalog.json`, made by `tools/older_catalog.py`)
   each carry a page of their own, written from the mod author's README: what it does, how it is
   used on a phone, what to know (`packaging/ios/registry/older-descriptions.json`).
@@ -243,7 +251,7 @@ Install the IPA beside any other build, then, in order:
    with an Ely.by account.
 7. **Skins:** Skin Customization shows the profile's skin; change it.
 8. **Catalog:** from Resource Packs and Shader Packs, install one of each and turn it on.
-9. **Files:** the Horizon PE folder shows in the Files app; open a resource pack zip with Horizon PE
+9. **Files:** the Starling iOS folder shows in the Files app; open a resource pack zip with Starling iOS
    from Files.
 10. **Diagnostics:** Options > Diagnostics, export a ZIP and share it: the Files sheet opens.
 11. **Hardware:** a controller, and a keyboard and mouse if you have them.
@@ -257,7 +265,7 @@ Install the IPA beside any other build, then, in order:
     on its own with its background, before the game has finished loading (a tap on **Singleplayer**
     or **Multiplayer** meanwhile waits and then opens it). Install the next build over this one:
     its first start goes straight to the title, with no "laying out the game files" screen (only an
-    update that changes the game's tables lays them out again). `Horizon PE/logs/latest.log` has
+    update that changes the game's tables lays them out again). `Starling iOS/logs/latest.log` has
     the lines `Horizon: startup: ... ms after the app began` that say where the time went; if a
     start ever ends while the title is up, the next one shows the plain black screen first (the
     marker `horizon-early-title-pending` beside `options.txt`) and the one after is as usual.
@@ -267,7 +275,7 @@ Install the IPA beside any other build, then, in order:
     slide another finger across the button: it holds while the finger is on it and lets go when
     the finger leaves.
 
-If anything fails, send the diagnostic ZIP (step 10) or `Horizon PE/logs` from the Files app.
+If anything fails, send the diagnostic ZIP (step 10) or `Starling iOS/logs` from the Files app.
 
 ## When the build is red and the code is not
 

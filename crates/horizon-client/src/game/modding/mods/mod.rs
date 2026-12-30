@@ -1095,7 +1095,7 @@ pub(super) fn content_root(
     register_block_entity_types(overlay.root.prepared(), &overlay.mods)?;
     if overlay.announce {
         horizon_protocol::mod_list::set_local(overlay.announced);
-        // Horizon PE: Options > Mods' switches decide what a connection announces,
+        // Starling: Options > Mods' switches decide what a connection announces,
         // so a mod turned off is not offered to a server (a join with it off passes
         // a server that does not have it).
         if let Some(switches) = &sources.code_switches {
@@ -1560,7 +1560,8 @@ fn not_built(
         };
         let (id, version) = (bundle.id().to_owned(), bundle.version());
         let listed = rows.iter().chain(&out).any(|row| row.id == id);
-        if !listed && !built.iter().any(|b| b.id == id) {
+        let in_app = built.iter().any(|b| b.id == id) || crate::entry::left_out(&id);
+        if !listed && !in_app {
             out.push(Installed {
                 title: format!("{} {version}", display_name(&id)),
                 id,
@@ -1862,7 +1863,7 @@ impl Game<'_> {
                 }
             }
             for (id, version) in &advertised {
-                if built.iter().any(|m| m.id == id.as_str()) {
+                if built.iter().any(|m| m.id == id.as_str()) || crate::entry::left_out(id) {
                     continue;
                 }
                 if legacy(id) {
@@ -2049,7 +2050,7 @@ impl Game<'_> {
             .borrow_mut()
             .retire_disabled(&self.settings.mods.disabled);
         self.mods.apply_code_switches(&self.settings.mods.disabled);
-        // Horizon PE: the same switches over what a connection announces: a mod
+        // Starling: the same switches over what a connection announces: a mod
         // turned off leaves the mod list a join sends, without a restart.
         horizon_protocol::mod_list::set_disabled(&self.settings.mods.disabled);
     }

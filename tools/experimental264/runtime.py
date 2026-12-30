@@ -9,14 +9,14 @@ import sys
 import tempfile
 from stage import REV, ROOT, stage
 
-VERSION = '26.4'
+VERSION = '26.4.1'
 
 
 def checked(path, expected):
     with path.open('rb') as stream:
         actual = hashlib.file_digest(stream, 'sha1').hexdigest()
     if actual != expected:
-        raise ValueError(f'Wrong 26.4 input: {path}')
+        raise ValueError(f'Wrong 26.4.1 input: {path}')
 
 
 def main():
@@ -40,7 +40,7 @@ def main():
 
     if args.action == 'audit':
         version = (src / 'crates/horizon-core/src/version.rs').read_text()
-        for fact in ['PROTOCOL_VERSION: i32 = 778;', 'DATA_VERSION: i32 = 5136;',
+        for fact in ['PROTOCOL_VERSION: i32 = 779;', 'DATA_VERSION: i32 = 5141;',
                      'RESOURCE_PACK_FORMAT: (i64, i64) = (104, 0);',
                      'DATA_PACK_FORMAT: (i64, i64) = (129, 0);']:
             if fact not in version:
@@ -82,7 +82,7 @@ def main():
     import ios_prepare
     server = ios_prepare.download_game(VERSION, cache, pin_root=src)
     checked(server, pins['server_sha1'])
-    checked(server.with_name('26.4.jar'), pins['client_sha1'])
+    checked(server.with_name(f'{VERSION}.jar'), pins['client_sha1'])
     work = Path(tempfile.mkdtemp(dir=base, prefix='resources-'))
     raw, engine = work / 'reference', work / 'engine-data.zip'
     cargo(src, 'run', '--locked', '--release', '-p', 'horizon-prepare', '--', '--root', src,

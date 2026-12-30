@@ -9,7 +9,7 @@ pub(crate) use launch_options::Options;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 use loading_screen::missing_resources;
 use loading_screen::{App, Loading, run_event_loop, unclean_start_recovery};
-// Horizon PE: on iOS the app owns the event loop and takes the game from the loader
+// Starling: on iOS the app owns the event loop and takes the game from the loader
 // (`resource_loader::take_game`), which so makes none of its own.
 #[cfg(not(target_os = "ios"))]
 use loading_screen::{event_loop, leave_fullscreen_after};
@@ -997,6 +997,164 @@ struct TickScratch {
     sensing: Vec<BlockPos>,
     rest: Vec<BlockPos>,
     later: Vec<BlockPos>,
+}
+
+/// Starling: where a frame's wall time goes, for `stderr.log` — the handler's own work, the
+/// limiter's wait inside it, `idle()` between frames, the gap before the handler runs, and
+/// the renderer's wait/encode times. Aggregated and printed every few seconds; printed at
+/// once when the gap before a frame balloons, so a few-fps stall names its own cause.
+#[derive(Default)]
+struct FrameDiag {
+    redraws: u64,
+    drawn: u64,
+    refused: u64,
+    polls: u64,
+    waits: u64,
+    n: u64,
+    handler_ns: u128,
+    handler_max: u128,
+    limiter_ns: u128,
+    limiter_max: u128,
+    gap_ns: u128,
+    gap_max: u128,
+    idle_ns: u128,
+    idle_max: u128,
+    wait_ns: u128,
+    wait_max: u128,
+    encode_ns: u128,
+    encode_max: u128,
+    last_end: Option<Instant>,
+    last_handler: Duration,
+    last_limiter: Duration,
+    last_idle: Duration,
+    last_wait: Duration,
+    last_encode: Duration,
+    since_log: Instant,
+    anomaly_at: Option<Instant>,
+}
+
+impl FrameDiag {
+    fn new() -> Self {
+        Self {
+            since_log: Instant::now(),
+            ..Self::default()
+        }
+    }
+
+    fn note(sum: &mut u128, max: &mut u128, d: Duration) {
+        *sum += d.as_nanos();
+        *max = (*max).max(d.as_nanos());
+    }
+
+    fn handler_start(&mut self, at: Instant) {
+        self.redraws += 1;
+        let Some(end) = self.last_end else { return };
+        let gap = at.duration_since(end);
+        Self::note(&mut self.gap_ns, &mut self.gap_max, gap);
+        if gap > Duration::from_millis(100)
+            && self
+                .anomaly_at
+                .is_none_or(|t| at.duration_since(t) >= Duration::from_secs(2))
+        {
+            self.anomaly_at = Some(at);
+            log::warn!(
+                "Horizon: frame gap {gap:?} before a redraw (prev handler {:?}, limiter wait {:?}, \
+                 idle {:?}, render wait {:?} + encode {:?}); redraws {} drawn {} refused {}, \
+                 idle poll {} wait {}",
+                self.last_handler,
+                self.last_limiter,
+                self.last_idle,
+                self.last_wait,
+                self.last_encode,
+                self.redraws,
+                self.drawn,
+                self.refused,
+                self.polls,
+                self.waits
+            );
+        }
+    }
+
+    fn handler_end(&mut self, started: Instant, drawn: bool) {
+        let d = started.elapsed();
+        Self::note(&mut self.handler_ns, &mut self.handler_max, d);
+        self.last_handler = d;
+        self.last_end = Some(Instant::now());
+        self.n += 1;
+        if drawn {
+            self.drawn += 1;
+        } else {
+            self.refused += 1;
+        }
+        if self.n >= 240 || self.since_log.elapsed() >= Duration::from_secs(5) {
+            self.summary();
+        }
+    }
+
+    fn limiter(&mut self, d: Duration) {
+        Self::note(&mut self.limiter_ns, &mut self.limiter_max, d);
+        self.last_limiter = d;
+    }
+
+    fn idle(&mut self, d: Duration) {
+        Self::note(&mut self.idle_ns, &mut self.idle_max, d);
+        self.last_idle = d;
+    }
+
+    fn render(&mut self, wait: Duration, encode: Duration) {
+        Self::note(&mut self.wait_ns, &mut self.wait_max, wait);
+        Self::note(&mut self.encode_ns, &mut self.encode_max, encode);
+        self.last_wait = wait;
+        self.last_encode = encode;
+    }
+
+    fn summary(&mut self) {
+        let n = u128::from(self.n.max(1));
+        let avg = |ns: u128| Duration::from_nanos((ns / n) as u64);
+        let max = |ns: u128| Duration::from_nanos(ns.min(u128::from(u64::MAX)) as u64);
+        log::info!(
+            "Horizon: frame diag over {} frames: handler avg {:?} max {:?}, limiter avg {:?} max {:?}, \
+             gap avg {:?} max {:?}, idle avg {:?} max {:?}, render wait avg {:?} max {:?}, \
+             encode avg {:?} max {:?}; redraws {} drawn {} refused {}, idle poll {} wait {}",
+            self.n,
+            avg(self.handler_ns),
+            max(self.handler_max),
+            avg(self.limiter_ns),
+            max(self.limiter_max),
+            avg(self.gap_ns),
+            max(self.gap_max),
+            avg(self.idle_ns),
+            max(self.idle_max),
+            avg(self.wait_ns),
+            max(self.wait_max),
+            avg(self.encode_ns),
+            max(self.encode_max),
+            self.redraws,
+            self.drawn,
+            self.refused,
+            self.polls,
+            self.waits
+        );
+        self.redraws = 0;
+        self.drawn = 0;
+        self.refused = 0;
+        self.polls = 0;
+        self.waits = 0;
+        self.n = 0;
+        self.handler_ns = 0;
+        self.handler_max = 0;
+        self.limiter_ns = 0;
+        self.limiter_max = 0;
+        self.gap_ns = 0;
+        self.gap_max = 0;
+        self.idle_ns = 0;
+        self.idle_max = 0;
+        self.wait_ns = 0;
+        self.wait_max = 0;
+        self.encode_ns = 0;
+        self.encode_max = 0;
+        self.since_log = Instant::now();
+    }
 }
 
 struct Game<'a> {
@@ -1994,8 +2152,7 @@ struct Game<'a> {
     /// The last world frame reached the swap chain. A window the compositor
     /// stops showing gets no frames, and the event loop must not spin on it.
     frame_drawn: bool,
-    #[cfg(target_os = "ios")]
-    ios_next_frame: Option<Instant>,
+    frame_diag: FrameDiag,
     /// The world list's icon in progress (`GameRenderer.tryTakeScreenshotIfNeeded`):
     /// `None` without a local world, or once the save has its icon.png.
     world_icon: Option<WorldIcon>,
@@ -5020,7 +5177,7 @@ impl Game<'_> {
         self.draw_whats_new(batch);
         self.draw_update_offer(batch);
         self.draw_catalog(batch);
-        // Horizon PE: the virtual mouse's pointer, over them.
+        // Starling: the virtual mouse's pointer, over them.
         self.draw_pointer_over_cards(batch);
         // AI control in-game panel (floating, collapsible).
         self.draw_ai_control_panel(batch);
@@ -5149,9 +5306,9 @@ impl Game<'_> {
                 );
             }
             self.draw_title_player(&mut batch);
-            // Horizon PE: the title's Catalog button, on iOS (own_skin.rs).
+            // Starling: the title's Catalog button, on iOS (own_skin.rs).
             self.draw_title_catalog(&mut batch);
-            // Horizon PE: and the button that shows this release's notes again (whats_new.rs).
+            // Starling: and the button that shows this release's notes again (whats_new.rs).
             #[cfg(target_os = "ios")]
             self.draw_title_whats_new(&mut batch);
             self.draw_build_badge(&mut batch);
@@ -5186,7 +5343,7 @@ impl Game<'_> {
             self.native_render_gui_pre(&mut gui_canceled);
         }
         // RenderGuiEvent.Pre: a mod's cancel hides the HUD as F1 does.
-        // Horizon PE: while the Rec button has everything hidden for a recording
+        // Starling: while the Rec button has everything hidden for a recording
         // (`mobile.ui.recording_hidden`), the HUD goes with the touch buttons: a clean view.
         // The touch controls exist on Android and iOS only; elsewhere nothing records.
         #[cfg(any(target_os = "android", target_os = "ios"))]
@@ -5224,14 +5381,14 @@ impl Game<'_> {
         };
         let margins = self.hud_safe_insets(&batch);
         let area = hud_room::HudArea::begin(&mut batch, margins);
-        // Horizon PE: a hotbar drawn bigger for a thumb reaches higher: the rest of the HUD
+        // Starling: a hotbar drawn bigger for a thumb reaches higher: the rest of the HUD
         // lays itself out in what is left above it, so the hearts, the experience bar, the held
         // item's name and chat stand on the hotbar as they always do.
         let hotbar_zoom = if spectator { 1.0 } else { self.hotbar_zoom() };
         let hotbar_lift = hud_room::hotbar_lift(hotbar_zoom);
         batch.height -= hotbar_lift;
         let (w, h) = (batch.width, batch.height);
-        // Horizon PE: Raised's editor measures what each layer draws in this area.
+        // Starling: Raised's editor measures what each layer draws in this area.
         self.raised_note_area(margins, [w, h]);
         let (wi, hi) = (w as i32, h as i32);
         self.ui.room = self.hud_room(w, h, show_hud);
@@ -5241,7 +5398,7 @@ impl Game<'_> {
                     g.draw_spectator_hotbar(batch);
                 } else {
                     let partial = g.clock.fraction() as f32;
-                    // Horizon PE: the hotbar at the size a thumb needs (`hotbar_zoom`).
+                    // Starling: the hotbar at the size a thumb needs (`hotbar_zoom`).
                     let zoomed = hud_room::HudZoom::begin(batch, hotbar_zoom, hotbar_lift);
                     let (wi, hi) = (batch.width as i32, batch.height as i32);
                     let inputs = hud_layout::HotbarInputs {
@@ -5262,7 +5419,7 @@ impl Game<'_> {
                         &inputs,
                         MOBILE_PLATFORM.then_some(g.settings.touch.attack_indicator_left),
                     );
-                    // Horizon PE: Raised's selection indicator.
+                    // Starling: Raised's selection indicator.
                     g.raised_mend_hotbar(&mut draws);
                     hud_layout::paint(batch, &g.gui.atlas, &draws);
                     for d in &draws {
@@ -6023,9 +6180,7 @@ impl Game<'_> {
                     return false;
                 }
                 let name = &*self.res.facts().get(BlockStateId(state)).name;
-                if self.settings.horizon.entity_culling == EntityCullingMode::Off
-                    || self.pack_shadow_casters.0
-                    || name == "minecraft:end_portal"
+                if name == "minecraft:end_portal"
                     || name == "minecraft:end_gateway"
                     || hi.y - lo.y > 2.0
                 {
@@ -6037,6 +6192,16 @@ impl Game<'_> {
                     Vec3::new(lo.x + 0.06, lo.y + 0.06, lo.z + 0.06),
                     Vec3::new(hi.x - 0.06, hi.y - 0.06, hi.z - 0.06),
                 );
+                // Buried under its own column while the player is
+                // overground: never drawn, in any culling mode.
+                if self.underground_hides(bounds) {
+                    return false;
+                }
+                if self.settings.horizon.entity_culling == EntityCullingMode::Off
+                    || self.pack_shadow_casters.0
+                {
+                    return true;
+                }
                 !self.block_entity_occluded(bounds)
             };
             let lid = |p: [i32; 3]| self.chest_lid(p, alpha as f32);
@@ -9383,7 +9548,7 @@ impl Game<'_> {
         // physical key. GLFW's char callback types it in the focused text field (`charTyped`),
         // and every screen's key handler here would drop it for want of a key code.
         //
-        // Horizon PE: every character of an iPhone's own keyboard comes this way (its keys
+        // Starling: every character of an iPhone's own keyboard comes this way (its keys
         // have no key codes). The open screen's character hooks hear each one first, as they
         // hear a key's characters (`ScreenEvent.CharacterTyped.Pre`): a native mod's own
         // screen has no text box of the game's, and its fields are typed in through them.
@@ -9770,7 +9935,7 @@ impl Game<'_> {
                     if let Some(r) = &mut self.renderer {
                         r.resize(size.width, size.height);
                     }
-                    // Horizon PE: the window's size against the surface's, kept in the log
+                    // Starling: the window's size against the surface's, kept in the log
                     // for the tap reports (a first-touch flap showed as draw 926->428->926).
                     let after = self
                         .renderer
@@ -10007,7 +10172,7 @@ impl Game<'_> {
                         && !bundle
                         && !self.tweak_scroll(d, self.inventory_target().0)
                     {
-                        // Horizon PE: a finger's steps are parts of a row (the merchant's offers).
+                        // Starling: a finger's steps are parts of a row (the merchant's offers).
                         if finger {
                             self.station_finger_scroll(d);
                         } else {
@@ -10102,7 +10267,7 @@ impl Game<'_> {
                     button: MouseButton::Left,
                     ..
                 } if self.title_player_at(self.cursor) => self.press_title_player(),
-                // Horizon PE: a mouse on the title's Catalog button (a finger: mod_catalog.rs).
+                // Starling: a mouse on the title's Catalog button (a finger: mod_catalog.rs).
                 WindowEvent::MouseInput {
                     state: ElementState::Pressed,
                     button: MouseButton::Left,
@@ -10127,7 +10292,7 @@ impl Game<'_> {
                         let rules = t.press_rules(atlas, self.cursor, (b.width, b.height));
                         (clicked.0, clicked.1 || rules)
                     });
-                    // Horizon PE: whether a title tap reached this arm at all (a tap eaten
+                    // Starling: whether a title tap reached this arm at all (a tap eaten
                     // upstream logs nothing here), and where it landed.
                     log::info!(
                         "Horizon: title press at cursor ({:.0},{:.0}) batch {}x{} sound {sound}",
@@ -10672,13 +10837,8 @@ impl Game<'_> {
                     self.mapped_key_event(key, event.state == ElementState::Pressed, event.repeat)?;
                 }
                 WindowEvent::RedrawRequested => {
-                    #[cfg(target_os = "ios")]
-                    if self
-                        .ios_next_frame
-                        .is_some_and(|deadline| Instant::now() < deadline)
-                    {
-                        return Ok(());
-                    }
+                    let diag_at = Instant::now();
+                    self.frame_diag.handler_start(diag_at);
                     horizon_client::spans::time("recover_device", || self.recover_device())?;
                     self.observe_fullscreen();
                     self.sync_ime();
@@ -10836,6 +10996,10 @@ impl Game<'_> {
                     }
                     self.platform_diagnostic_heartbeat();
                     self.perf_lab_frame(lab_sample);
+                    if let Some(r) = &self.renderer {
+                        let (wait, encode) = (r.last_wait, r.last_encode);
+                        self.frame_diag.render(wait, encode);
+                    }
                     self.limit_frame();
                     let paused = self.pauses_game();
                     if paused != self.pause {
@@ -10992,6 +11156,7 @@ impl Game<'_> {
                             event_loop.exit();
                         }
                     }
+                    self.frame_diag.handler_end(diag_at, self.frame_drawn);
                 }
                 _ => {}
             }
@@ -11659,8 +11824,7 @@ impl<'a> Game<'a> {
             pending_save: None,
             server_tick_deadline: None,
             frame_drawn: true,
-            #[cfg(target_os = "ios")]
-            ios_next_frame: None,
+            frame_diag: FrameDiag::new(),
             world_icon: None,
             forced_hit: None,
             tick_hit: Default::default(),

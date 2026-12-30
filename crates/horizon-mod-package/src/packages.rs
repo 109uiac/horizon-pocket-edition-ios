@@ -61,6 +61,29 @@ pub fn read_native(path: &Path) -> Result<AdjacentManifest, ReadError> {
     })
 }
 
+/// The same package boundary for a known canonical path, reading only what the compiled
+/// inventory needs: the validated manifest and whether an icon is carried. The content tree
+/// (`assets/`, `data/`) is not walked: an app with the whole catalog built in validates its
+/// packages at every start, and the walk cost seconds even for mods the player has off.
+/// Content is validated in full when it is loaded ([`Package::read`]).
+pub fn read_native_manifest(path: &Path) -> Result<AdjacentManifest, ReadError> {
+    let package = Package::read_manifest(path).map_err(|reason| ReadError::Package {
+        path: path.to_owned(),
+        reason,
+    })?;
+    if !package.is_native() {
+        return Err(ReadError::NotNative {
+            path: path.to_owned(),
+            id: package.manifest.id,
+        });
+    }
+    Ok(AdjacentManifest {
+        path: path.to_owned(),
+        manifest: package.manifest,
+        has_icon: package.icon.is_some(),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

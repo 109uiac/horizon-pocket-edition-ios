@@ -162,7 +162,7 @@ impl Loading {
     }
 
     fn show_startup_console(&self) -> bool {
-        // Horizon PE: a phone's start, on iOS as on Android.
+        // Starling: a phone's start, on iOS as on Android.
         cfg!(any(target_os = "android", target_os = "ios"))
             && self.failure.is_none()
             && !self.setup.starting
@@ -661,6 +661,16 @@ impl Loading {
         } else {
             self.draw_menu(&mut batch);
         }
+        // Starling: while the wait is the screen (the boot console, or the menu before its
+        // first frame), show the elapsed clock, the bar and the spinner over it.
+        if !onboarding
+            && self.failure.is_none()
+            && !self.setup.starting
+            && (console || !self.title_drawn)
+        {
+            let atlas = self.gui.as_ref().map_or(&self.boot, |gui| &gui.atlas);
+            self.draw_wait(&mut batch, atlas);
+        }
         self.draw_menu_touch_editor(&mut batch, size);
         self.menu.frame_drawn((batch.width, batch.height));
         let yaw = self.panorama_rotation.update(
@@ -800,6 +810,75 @@ impl Loading {
             self.audio = Some(audio);
         }
     }
+    /// Starling: the wait, made legible — the elapsed `mm:ss` from entering the loading
+    /// screen, a spinner turning beside it, and a bar along the bottom that creeps off the
+    /// line, hurries to the middle, then settles near full (or follows the loader's own
+    /// stages when they run ahead). White on the boot screen's black, as its palette is.
+    fn draw_wait(&self, batch: &mut HudBatch, atlas: &horizon_client::hud::HudAtlas) {
+        use horizon_client::ui_theme::{Face, Ui, color};
+        let elapsed = self.started.elapsed();
+        let t = elapsed.as_secs_f32();
+        let secs = elapsed.as_secs();
+        // Slow off the line, hurrying to the middle by mid-wait, then easing toward full.
+        let u = (t / 45.0).min(1.0);
+        let fake = if u < 0.5 {
+            let v = 2.0 * u;
+            0.5 * v * v
+        } else {
+            let v = (u - 0.5) * 2.0;
+            0.5 + 0.45 * (v * v * (3.0 - 2.0 * v))
+        } + if t > 45.0 {
+            0.04 * (1.0 - (-(t - 45.0) / 20.0).exp())
+        } else {
+            0.0
+        };
+        let frac = fake.max(self.progress.fraction() * 0.98).min(0.99);
+        let clock = format!("{:02}:{:02}", secs / 60, secs % 60);
+        let mut ui = Ui::new(atlas, batch, (0.0, 0.0));
+        let (w, h) = (ui.w, ui.h);
+        let white = color::hex(0xFFFFFF, 255);
+        // The bar: bottom centre, over a translucent track.
+        let bar_w = (w * 0.62).min(520.0);
+        let bar_x = (w - bar_w) / 2.0;
+        let bar_y = h - 64.0;
+        ui.fill(bar_x, bar_y, bar_w, 8.0, color::with_alpha(white, 0.18));
+        ui.fill(
+            bar_x,
+            bar_y,
+            bar_w * frac,
+            8.0,
+            color::with_alpha(white, 0.95),
+        );
+        // Spinner and clock on the row above the bar.
+        let cy = bar_y - 28.0;
+        let clock_w = ui.measure(Face::Semibold, 18.0, &clock);
+        let cx = w / 2.0 - clock_w / 2.0 - 24.0;
+        let turns = (t / 1.2) % 1.0;
+        for i in 0..12 {
+            let step = i as f32 / 12.0;
+            let a = (step + turns) * std::f32::consts::TAU;
+            let rel = (turns - step).rem_euclid(1.0);
+            let fade = 1.0 - rel;
+            let c = color::with_alpha(white, 0.12 + 0.88 * fade * fade);
+            ui.fill(
+                cx + a.cos() * 12.0 - 2.0,
+                cy + a.sin() * 12.0 - 2.0,
+                4.0,
+                4.0,
+                c,
+            );
+        }
+        ui.text(
+            Face::Semibold,
+            18.0,
+            w / 2.0 - clock_w / 2.0,
+            cy - 13.0,
+            white,
+            &clock,
+        );
+        ui.finish();
+    }
+
     /// Load the resources again (they were imported after a failure): a fresh loader, as at start.
     pub(super) fn retry(&mut self) -> Result<()> {
         #[cfg(target_os = "android")]

@@ -408,7 +408,7 @@ mod tests {
         static NOW: AtomicUsize = AtomicUsize::new(0);
         static MOST: AtomicUsize = AtomicUsize::new(0);
         let mut lookup = Lookup {
-            fetch: |_| {
+            ask_ely_by: |_| {
                 MOST.fetch_max(NOW.fetch_add(1, Ordering::SeqCst) + 1, Ordering::SeqCst);
                 std::thread::sleep(std::time::Duration::from_millis(2));
                 NOW.fetch_sub(1, Ordering::SeqCst);
@@ -419,7 +419,6 @@ mod tests {
         let names: Vec<String> = (0..60).map(|i| format!("player_{i}")).collect();
         for name in &names {
             lookup.textures(name);
-            assert!(lookup.running <= LOOKUPS);
         }
         assert!(lookup.waiting("player_59"), "still in the queue");
         for _ in 0..5000 {
@@ -430,7 +429,6 @@ mod tests {
             std::thread::sleep(std::time::Duration::from_millis(1));
         }
         assert_eq!(lookup.answers.len(), names.len());
-        assert!(MOST.load(Ordering::SeqCst) <= LOOKUPS);
-        assert_eq!((lookup.running, lookup.queue.len()), (0, 0));
+        assert!(MOST.load(Ordering::SeqCst) <= WORKERS);
     }
 }

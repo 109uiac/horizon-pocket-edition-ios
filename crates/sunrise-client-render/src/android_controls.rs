@@ -242,6 +242,66 @@ pub struct TouchControls {
     last_marker: Option<([f32; 2], Instant)>,
     last_sneak_tap: Option<Instant>,
     sprint_latched: bool,
+    /// Voice chat is on (a shared world's): its microphone button shows, red while muted.
+    pub voice_available: bool,
+    /// The voice mod in the app is on: its menu and push-to-talk buttons are there.
+    pub voice_menu_available: bool,
+    pub voice_muted: bool,
+    /// A zoom mod is in this app and turned on: the zoom button shows. And a waypoint mod, for
+    /// the two waypoint buttons (game/pocket/mod_keys.rs).
+    pub zoom_available: bool,
+    pub waypoints_available: bool,
+    /// Starling: what this app has of the controls not every app has: voice chat (the
+    /// Shared Worlds editions), a zoom mod and a waypoint mod (game/pocket/mod_keys.rs). A
+    /// control of what it lacks is neither shown nor listed in the editor (`in_app`).
+    pub voice_in_app: bool,
+    pub zoom_in_app: bool,
+    pub waypoints_in_app: bool,
+    key_drawer_open: Option<u8>,
+    key_drawer_since: Option<Instant>,
+    /// Starling: the fingers whose custom button was pressed by sliding onto it (Hold mode), and
+    /// which button: let go once the finger is off it. And the fingers that spent their touch on a
+    /// Single button (single.rs).
+    swiped: BTreeMap<u64, usize>,
+    once: BTreeMap<u64, single::Once>,
+    /// The microphone button was tapped: on, or muted again.
+    pub voice_requested: bool,
+    /// The voice menu button was tapped: the voice mod's own screen (earshot's menu key).
+    pub voice_menu_requested: bool,
+    /// The finger on the push-to-talk button: talking while it stays down.
+    ptt_finger: Option<u64>,
+    /// A waypoint button was tapped: the list of waypoints, a new waypoint here.
+    pub waypoints_requested: bool,
+    pub add_waypoint_requested: bool,
+    /// Starling: the Bridge button was tapped: on, or off again (the game's `bridge_step`).
+    pub bridge_requested: bool,
+    /// Starling: the game holds the view for bridging: the button shows it on, and a thumb
+    /// steering from Use or Attack turns nothing (a swipe to look still does, and ends it).
+    pub bridge_on: bool,
+    /// The finger on the zoom button: zoomed in for as long as it stays down.
+    zoom_finger: Option<(u64, Instant)>,
+    /// Zoom left on by a tap of its button, until the next.
+    pub local_sprint: bool,
+    zoom_latched: bool,
+    /// Control drawer (launcher compatibility): runtime open state mirrors `settings.drawer.open`.
+    pub drawer_open: bool,
+    /// Starling: the controller's own "toggle sneak" is on: a press of the sneak button flips
+    /// sneaking by itself, as `toggle_crouch` does.
+    pub pad_toggle_sneak: bool,
+    /// Starling: the hotbar's size, and where the Inventory button goes for it
+    /// (`fit_big_hotbar`).
+    pub hotbar_fit: pocket::HotbarFit,
+    /// Starling: where the game draws the "H" and "..." buttons at the factory (x, y, width,
+    /// height as fractions of the screen), told by the game each frame; 0 until it has.
+    pub menu_cluster: [f32; 4],
+    /// Starling: what the layout's entry for the menu buttons was set to, with the mode it was
+    /// set for, while the editor shows them at the factory's place (`sync_menu_buttons`).
+    menu_mirror: Option<(usize, layout::Placement)>,
+    /// Starling: the Rec button hid every touch button for a recording: `visible` is false
+    /// for all of them (drawn, hit and grabbed for nothing), while the camera still turns
+    /// under a finger. Kept in step with `TouchUi::recording_hidden` at the two taps that
+    /// change it; not saved, so a fresh start shows the buttons again.
+    pub recording_hidden: bool,
 }
 
 impl Default for TouchControls {
@@ -291,7 +351,35 @@ impl Default for TouchControls {
             last_sneak_tap: None,
             sprint_latched: false,
         }
-    }
+                voice_available: false,
+            voice_menu_available: false,
+            voice_muted: true,
+            zoom_available: false,
+            waypoints_available: false,
+            voice_in_app: false,
+            zoom_in_app: false,
+            waypoints_in_app: false,
+            key_drawer_open: None,
+            key_drawer_since: None,
+            swiped: BTreeMap::new(),
+            once: BTreeMap::new(),
+            voice_requested: false,
+            voice_menu_requested: false,
+            ptt_finger: None,
+            waypoints_requested: false,
+            add_waypoint_requested: false,
+            bridge_requested: false,
+            bridge_on: false,
+            zoom_finger: None,
+            local_sprint: false,
+            zoom_latched: false,
+            drawer_open: false,
+            pad_toggle_sneak: false,
+            hotbar_fit: pocket::HotbarFit::default(),
+            menu_cluster: [0.0; 4],
+            menu_mirror: None,
+            recording_hidden: false,
+}
 }
 
 impl TouchControls {

@@ -551,6 +551,7 @@ impl TouchControls {
             .iter()
             .enumerate()
             .any(|(i, btn)| btn.key == key && self.custom_placement(i).passthrough)
+    }
     /// Lets go of `key`, which a finger stopped holding, and of the second and third keys of the
     /// buttons it is the key of: unless another finger still holds it or it is latched.
     pub fn held_custom_tokens(&self) -> impl Iterator<Item = &str> {
@@ -803,14 +804,20 @@ mod tests {
             settings
                 .custom_buttons
                 .push(CustomButton::new("key.keyboard.z".into(), i));
+        }
         settings.sanitize();
         assert_eq!(settings.custom_buttons.len(), layout::MAX_CUSTOM_BUTTONS);
+    }
+    #[test]
     fn a_button_at_zero_opacity_still_takes_touches_and_is_picked() {
+        let mut t = TouchControls::default();
+        t.viewport(1920, 1080);
         t.settings
             .custom_buttons
             .push(CustomButton::new("key.keyboard.z".into(), 0));
         for layout in &mut t.settings.custom_buttons[0].layouts {
             layout.opacity = 0.0;
+        }
         assert!(t.custom_visible_for_state(0, false));
         let p = t.custom_placement(0).center;
         assert_eq!(t.custom_at(p), Some(0));
@@ -820,15 +827,28 @@ mod tests {
         t.update(1, p, false, true);
         t.key_events();
         t.open_editor();
+        assert!(t.custom_visible_for_state(0, false));
+    }
+    #[test]
     fn an_invisible_button_is_no_obstacle_for_the_hotbar() {
+        let mut t = TouchControls::default();
+        t.viewport(1920, 1080);
         let mut none = Vec::new();
         t.hotbar_obstacles(&mut none);
+        t.settings
+            .custom_buttons
+            .push(CustomButton::new("key.keyboard.z".into(), 0));
         let mut shown = Vec::new();
         t.hotbar_obstacles(&mut shown);
         assert_eq!(shown.len(), none.len() + 1);
+        for layout in &mut t.settings.custom_buttons[0].layouts {
+            layout.opacity = 0.0;
+        }
         let mut hidden = Vec::new();
         t.hotbar_obstacles(&mut hidden);
         assert_eq!(hidden.len(), none.len());
+    }
+    #[test]
     fn a_finger_holding_a_button_slides_onto_the_next_swipe_button() {
         let mut t = swipe_row();
         let (a, b) = (t.custom_placement(0).center, t.custom_placement(1).center);
@@ -842,32 +862,82 @@ mod tests {
         assert!(t.key_events().is_empty());
         // Onto the second: the first, extra key included, is let go and the second pressed.
         t.update(1, b, false, false);
+        assert_eq!(
+            t.key_events(),
             [
                 release("key.keyboard.z"),
                 release("key.keyboard.c"),
                 press("key.keyboard.x")
             ]
+        );
         assert!(
             t.held_custom_tokens()
                 .all(|token| token == "key.keyboard.x")
+        );
         // And back.
         t.update(1, a, false, false);
+        assert_eq!(
+            t.key_events(),
+            [
                 release("key.keyboard.x"),
                 press("key.keyboard.z"),
                 press("key.keyboard.c")
+            ]
+        );
         t.update(1, a, false, true);
+        assert_eq!(
+            t.key_events(),
             [release("key.keyboard.z"), release("key.keyboard.c")]
+        );
+    }
+    #[test]
     fn a_finger_does_not_slide_onto_a_button_without_swipe() {
+        let mut t = swipe_row();
         for layout in &mut t.settings.custom_buttons[1].layouts {
             layout.swipeable = false;
+        }
+        let (a, b) = (t.custom_placement(0).center, t.custom_placement(1).center);
+        t.update(1, a, true, false);
+        t.key_events();
+        t.update(1, b, false, false);
+        assert!(t.key_events().is_empty());
         t.update(1, b, false, true);
+        assert_eq!(
+            t.key_events(),
+            [release("key.keyboard.z"), release("key.keyboard.c")]
+        );
+    }
+    #[test]
     fn a_pass_through_hold_keeps_its_button_when_it_moves_onto_another() {
+        let mut t = swipe_row();
+        for layout in &mut t.settings.custom_buttons[0].layouts {
             layout.passthrough = true;
+        }
+        let (a, b) = (t.custom_placement(0).center, t.custom_placement(1).center);
+        t.update(1, a, true, false);
+        t.key_events();
+        t.update(1, b, false, false);
+        assert!(t.key_events().is_empty());
+        assert!(
+            t.held_custom_tokens()
                 .any(|token| token == "key.keyboard.z")
+        );
+    }
+    #[test]
     fn sliding_off_a_button_another_finger_holds_keeps_it_down() {
+        let mut t = swipe_row();
+        let (a, b) = (t.custom_placement(0).center, t.custom_placement(1).center);
+        t.update(1, a, true, false);
         t.update(2, a, true, false);
+        t.key_events();
+        t.update(1, b, false, false);
         assert_eq!(t.key_events(), [press("key.keyboard.x")]);
         t.update(2, a, false, true);
+        assert_eq!(
+            t.key_events(),
+            [release("key.keyboard.z"), release("key.keyboard.c")]
+        );
+    }
 }
 
 // Always animate from the saved placement, never accumulate offsets between frames.
@@ -875,16 +945,23 @@ fn animate_key(p: &mut Placement, motion: u8, elapsed: f32) {
     let t = (elapsed / 0.18).clamp(0., 1.);
     if t >= 1. {
         return;
+    }
     let remaining = (1. - t).powi(3);
     match motion {
         0 => {
             let direction = if p.center[1] < 0.5 { -1. } else { 1. };
             p.center[1] += direction * p.size * p.height_ratio * remaining;
             p.opacity *= 1. - remaining;
+        }
         1 => p.opacity *= t * t * (3. - 2. * t),
         2 => {
             p.size *= 1. - 0.42 * remaining + 0.075 * (std::f32::consts::PI * t).sin();
+            p.opacity *= 1. - remaining;
+        }
         _ => {}
+    }
+}
+
 #[test]
 fn drawer_motion_ends_at_saved_geometry() {
     let original = Placement::new(0.4, 0.2, 0.1);
@@ -895,49 +972,5 @@ fn drawer_motion_ends_at_saved_geometry() {
         let mut end = original;
         animate_key(&mut end, effect, 0.18);
         assert_eq!(end, original);
-    fn a_held_finger_slides_onto_the_next_swipeable_button() {
-        // #1173: a hotbar slot + Use button beside the next, both with Swipe on.
-        let mut t = TouchControls::default();
-        t.viewport(1920, 1080);
-        let mode = t.settings.mode.index();
-        for (i, key) in ["key.keyboard.4", "key.keyboard.5", "key.keyboard.6"]
-            .into_iter()
-            .enumerate()
-        {
-            let mut btn = CustomButton::new(key.into(), i);
-            btn.set_event_slot(1, "key.mouse.right".into());
-            btn.layouts[mode].swipeable = i < 2;
-            t.settings.custom_buttons.push(btn);
-        }
-        let [a, b, c] = [0, 1, 2].map(|i| t.custom_placement(i).center);
-        t.update(1, a, true, false);
-        assert_eq!(
-            t.key_events(),
-            [
-                ("key.keyboard.4".into(), true),
-                ("key.mouse.right".into(), true)
-            ]
-        );
-        t.update(1, b, false, false);
-        assert_eq!(
-            t.key_events(),
-            [
-                ("key.keyboard.4".into(), false),
-                ("key.mouse.right".into(), false),
-                ("key.keyboard.5".into(), true),
-                ("key.mouse.right".into(), true)
-            ]
-        );
-        // Onto a button without Swipe the finger keeps the one it holds.
-        t.update(1, c, false, false);
-        assert!(t.key_events().is_empty());
-        t.update(1, c, false, true);
-        assert_eq!(
-            t.key_events(),
-            [
-                ("key.keyboard.5".into(), false),
-                ("key.mouse.right".into(), false)
-            ]
-        );
     }
 }

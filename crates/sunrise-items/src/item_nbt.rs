@@ -198,6 +198,8 @@ pub fn repair_drunk_potion(stack: &mut crate::items::ItemStack) {
     };
     stack.item = Arc::from("minecraft:potion");
     stack.data_mut().potion = Some(Arc::from(potion));
+}
+
 /// Read one `TagParser.parseCompoundFully` compound as an `ItemStack.CODEC` item,
 /// resolving registered native component types via `is_native` and every item, nested ones
 /// included, via `has_item`.
@@ -214,14 +216,21 @@ pub fn item_from_snbt_with(
         return Err(format!("argument.nbt.trailing at {}", end + pos));
     }
     item_from_persistent_nbt_with(&tag, is_native, has_item)
+}
+
 /// Decode an `ItemStack.CODEC` compound at a strict input boundary. Unlike the save
 /// reader, refuse an invalid count or component patch and preserve the diagnostic.
 pub fn item_from_persistent_nbt(tag: &Tag) -> Result<crate::items::ItemStack, String> {
     item_from_persistent_nbt_with(tag, |_| false, |_| true)
+}
+
 /// Decode an `ItemStack.CODEC` compound at a strict input boundary, resolving registered
 /// native component types via `is_native` and items via `has_item`.
 pub fn item_from_persistent_nbt_with(
     tag: &Tag,
+    is_native: impl Fn(&str) -> bool,
+    has_item: impl Fn(&str) -> bool,
+) -> Result<crate::items::ItemStack, String> {
     let template = sunrise_world::component_value::source::item_stack_from_tag_with(
         tag, is_native, &has_item,
     )?;
@@ -235,11 +244,16 @@ pub fn item_from_persistent_nbt_with(
     if stack.has_refused_consume_effects() {
         // The registered codec reports its own refusal. Do not admit a partial stack.
         return Err("invalid registered consume effect payload".into());
+    }
     Ok(stack)
+}
+
 fn saved_item_id(tag: &Tag) -> Option<String> {
     let (namespace, path) = sunrise_world::datafix::identifier(&text(tag.get("id"))?)?;
     let id = format!("{namespace}:{path}");
     (id != "minecraft:air").then_some(id)
+}
+
 /// A stack read from a save. Earlier Sunrise saves can hold transient components
 /// (`creative_slot_lock`, `additional_trade_cost`, `map_post_processing`), so only
 /// those entries are dropped and the stack stays; commands and data files use

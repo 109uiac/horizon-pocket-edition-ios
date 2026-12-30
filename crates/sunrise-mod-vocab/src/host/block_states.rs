@@ -120,10 +120,6 @@ pub trait BlockStatesBackend {
     /// replaces it (air, grass, water, snow layers). None for an unknown state.
     fn block_state_replaceable(&self, state: BlockState) -> Option<bool>;
     /// Side: both.
-    /// Whether the state fully occludes its neighbour, independently of collision.
-    #[access(Metadata)]
-    fn block_state_is_solid_render(&self, state: BlockState) -> Option<bool>;
-    /// Side: both.
     /// `BlockBehaviour.Properties.destroyTime`, as `BlockState.getDestroySpeed` reads it:
     /// stone 1.5, obsidian 50, bedrock -1 (it can't be broken). None for an unknown state.
     fn block_state_destroy_speed(&self, state: BlockState) -> Option<f32>;

@@ -28,6 +28,8 @@ pub struct GuestConfig {
     /// guest whose protocol differs from the host's).
     pub protocol: i32,
     pub game: String,
+    /// STUN servers to learn the public address from (the player's setting).
+    pub stun: Vec<String>,
     pub path: PathMode,
 }
 

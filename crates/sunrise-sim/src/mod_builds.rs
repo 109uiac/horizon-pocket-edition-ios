@@ -277,7 +277,7 @@ fn local_sdk() -> Vec<serde_json::Value> {
 fn community() -> &'static serde_json::Value {
     static FEED: std::sync::OnceLock<serde_json::Value> = std::sync::OnceLock::new();
     FEED.get_or_init(|| {
-        serde_json::from_str(include_str!("../../../mods/horizon/community.json"))
+        serde_json::from_str(include_str!("../../../mods/sunrise/community.json"))
             .unwrap_or_default()
     })
 }

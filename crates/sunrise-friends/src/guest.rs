@@ -111,8 +111,14 @@ impl std::error::Error for JoinError {}
 /// A settled session, ready to carry the game's connection.
 pub struct Tunnel {
     secure: Secure,
-    /// Whether the stream goes straight to the host (else through the relay).
+    /// Whether the stream goes straight to the host (else through the relay or the tunnel).
     pub direct: bool,
+    /// Whether it goes through the host's public tunnel. Sunrise's join does not take
+    /// the tunnel path yet, so this stays false until that port lands.
+    pub tunneled: bool,
+    /// Whether the direct stream is UDP (QUIC), found only after TCP found none.
+    /// Sunrise's join is TCP for now, so this stays false likewise.
+    pub udp: bool,
 }
 
 /// Join with what the player pasted: a full invite is dialled directly
@@ -182,6 +188,8 @@ fn join_direct(invite: &Invite, fallback: bool) -> Result<Option<Tunnel>, JoinEr
                 return Ok(Some(Tunnel {
                     secure,
                     direct: true,
+                    tunneled: false,
+                    udp: false,
                 }));
             }
             // A wrong code says more than any other failure: it is the one kept.
@@ -280,6 +288,8 @@ fn join_relay(config: &GuestConfig, relay_url: &str, code: &Code) -> Result<Tunn
     Ok(Tunnel {
         secure: settled.secure,
         direct: settled.direct,
+        tunneled: false,
+        udp: false,
     })
 }
 

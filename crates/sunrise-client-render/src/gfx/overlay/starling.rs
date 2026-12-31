@@ -69,6 +69,9 @@ impl Renderer {
                 self.window.pre_present_notify();
             }
             self.queue.present(surface_frame);
+            #[cfg(target_os = "ios")]
+            sunrise_perf_overlay::SURFACE_PRESENTS
+                .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             if reconfigure {
                 self.configure_surface();
             }

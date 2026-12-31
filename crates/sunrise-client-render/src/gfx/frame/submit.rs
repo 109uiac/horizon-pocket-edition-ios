@@ -254,6 +254,9 @@ impl Renderer {
                 startup_step(format_args!("presenting the first frame"));
             }
             self.queue.present(surface_frame);
+            #[cfg(target_os = "ios")]
+            sunrise_perf_overlay::SURFACE_PRESENTS
+                .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             if self.hdr.is_some()
                 && let Some(marker) = self.hdr_marker.take()
             {

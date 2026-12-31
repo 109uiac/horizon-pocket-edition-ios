@@ -15,6 +15,12 @@ use sunrise_platform::hud::{Canvas, Layer, Stage};
 use sunrise_platform::pages::{Act, Label, Page, Place, Row};
 use sunrise_platform::settings::Store;
 
+/// Surface submissions, not compositor callbacks. Offscreen frames don't count.
+/// Counted by the renderer at its present sites on iOS (its `count_presents` gate
+/// has no Sunrise equivalent, so the count simply always runs there).
+#[cfg(target_os = "ios")]
+pub static SURFACE_PRESENTS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
 const HISTORY: usize = 160;
 
 #[derive(Default)]
@@ -95,7 +101,7 @@ impl FrameGraph {
         #[cfg(target_os = "ios")]
         self.rates.record(
             std::time::Instant::now(),
-            sunrise_client_render::gfx::SURFACE_PRESENTS.load(std::sync::atomic::Ordering::Relaxed),
+            SURFACE_PRESENTS.load(std::sync::atomic::Ordering::Relaxed),
         );
         let gpu = gpu_ms.unwrap_or_else(|| self.frames.back().map_or(0.0, |f| f.2));
         if self.frames.len() == HISTORY {

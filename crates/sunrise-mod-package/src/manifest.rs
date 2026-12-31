@@ -1370,7 +1370,7 @@ impl Package {
     #[cfg(target_os = "ios")]
     pub fn check_direct_content(path: &std::path::Path, expected: &str) -> Result<(), String> {
         let package = Self::read(path)?;
-        if package.manifest.id != expected || package.is_native() || package.manifest.wasm.is_some()
+        if package.manifest.id != expected || package.is_native()
         {
             return Err(format!("{expected}: không có gói nội dung iOS tương thích"));
         }

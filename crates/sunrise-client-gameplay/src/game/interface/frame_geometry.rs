@@ -797,9 +797,11 @@ fn hand_arc(swing: f32, equip: f32, left: bool) -> ([f32; 3], [f32; 3]) {
             0.018 * follow,
             -0.028 * arc,
         ],
+        [
             3. * swap - 4. * follow,
             side * 2. * follow,
             side * (5. * swap - 3. * arc),
+        ],
     )
 }
 #[test]

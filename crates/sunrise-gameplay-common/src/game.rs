@@ -4243,6 +4243,9 @@ pub mod resident_memory;
 #[path = "game/world/world_preload.rs"]
 pub mod world_preload;
 
+#[cfg(target_os = "ios")]
+#[path = "game/runtime/packs.rs"]
+pub mod packs;
 #[path = "game/world/packs_common.rs"]
 pub mod packs_common;
 
@@ -4652,3 +4655,38 @@ mod native_entity_refs {
 #[cfg(any(test, feature = "test-support"))]
 #[path = "game/network/lan_meta_fixture.rs"]
 pub mod lan_meta_fixture;
+
+/// iOS: the mods this app was built with, `(id, version)`, from the lists beside its
+/// program (`native-mods.json`, `catalog-mods.json`, `built-older-mods.json`) the stage
+/// writes there. Pocket kept one name for both callers (`crate::game::ios_bundled_mods`):
+/// `start_mods` here and the portable launcher in `sunrise-client` (reached through the
+/// `game_facade` glob). The client's own reader is `native_builds_ios::built_mods` in
+/// `sunrise-client-gameplay`, which this crate cannot reach, so the three files are read
+/// in both places.
+#[cfg(target_os = "ios")]
+pub fn ios_bundled_mods() -> Vec<(String, String)> {
+    const BUILD_INFO: [&str; 3] = [
+        "native-mods.json",
+        "catalog-mods.json",
+        "built-older-mods.json",
+    ];
+    let Ok(exe) = std::env::current_exe() else {
+        return Vec::new();
+    };
+    let mut built = std::collections::BTreeMap::new();
+    for name in BUILD_INFO {
+        let info: serde_json::Value = std::fs::read_to_string(exe.with_file_name(name))
+            .ok()
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or_default();
+        for m in info["mods"].as_array().into_iter().flatten() {
+            if let Some(id) = m["id"].as_str() {
+                built.insert(
+                    id.to_owned(),
+                    m["version"].as_str().unwrap_or("?").to_owned(),
+                );
+            }
+        }
+    }
+    built.into_iter().collect()
+}

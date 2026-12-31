@@ -59,6 +59,79 @@ pub fn open_uri(uri: &str) {
         log::warn!("Sunrise: could not open URI {uri}: {error}");
     }
 }
+// Sparse checkpoints survive forced quit. Never record account information or full paths.
+#[cfg(target_os = "ios")]
+static PATRIX: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
+
+#[cfg(target_os = "ios")]
+fn patrix_stage(stage: &str) {
+    use std::io::Write;
+    let state = PATRIX.lock().unwrap_or_else(|e| e.into_inner());
+    let Some(start) = *state else { return };
+    let dir = sunrise_gameplay_common::game::game_dir().join("logs");
+    let _ = std::fs::create_dir_all(&dir);
+    let path = dir.join("patrix.log");
+    if path.metadata().is_ok_and(|m| m.len() >= 512 * 1024) {
+        let _ = std::fs::rename(&path, dir.join("patrix-previous.log"));
+    }
+    if let Ok(mut out) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+    {
+        let mib = |bytes: Option<u64>| bytes.map_or_else(|| "?".into(), |n| (n >> 20).to_string());
+        let [gpu, ram, heat, _, power] = horizon_gamecontroller::pocket::metal_metrics();
+        let measured = |n| mib((n != u64::MAX).then_some(n));
+        let _ = writeln!(
+            out,
+            "+{}ms {stage} heapMiB={} headroomMiB={} footprintMiB={} metalMiB={} thermal={} lowPower={}",
+            start.elapsed().as_millis(),
+            mib(sunrise_client_render::system_stats::heap_now()),
+            mib(sunrise_client_render::system_stats::available_now()),
+            measured(ram),
+            measured(gpu),
+            heat,
+            power
+        );
+    }
+}
+
+#[cfg(target_os = "ios")]
+fn finish_trace(stage: &str) {
+    // The common side's checkpoints (`resource_load`) arm and disarm with this trace.
+    sunrise_gameplay_common::game::packs::finish_trace(stage);
+    patrix_stage(stage);
+    *PATRIX.lock().unwrap_or_else(|e| e.into_inner()) = None;
+}
+
+// An iOS jetsam kill or a force quit cannot reach selection_reload_failed.
+// Preserve the exact interrupted list, never delete the user's archives.
+#[cfg(target_os = "ios")]
+fn mark_loading(selected: &[String]) {
+    sunrise_gameplay_common::game::packs::mark_loading(selected);
+    let path = sunrise_gameplay_common::game::options_path().with_file_name(".pack-loading.json");
+    if !selected.is_empty() {
+        let active = selected
+            .iter()
+            .any(|id| id.to_ascii_lowercase().contains("patrix"));
+        *PATRIX.lock().unwrap_or_else(|e| e.into_inner()) = active.then(std::time::Instant::now);
+        patrix_stage(&format!(
+            "BEGIN selected={} unixMs={}",
+            selected.len(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_millis()
+        ));
+    }
+    if selected.is_empty() {
+        let _ = std::fs::remove_file(path.with_file_name(".pack-retry.json"));
+        let _ = std::fs::remove_file(path);
+    } else if let Ok(bytes) = serde_json::to_vec(selected) {
+        let _ = std::fs::write(path, bytes);
+    }
+}
+
 /// The accepted content root and the result of layering selected client packs over it.
 /// Recovery keeps the required packs and uses the same content root.
 pub struct PackRoots {
@@ -366,6 +439,8 @@ impl crate::game::ClientGame<'_> {
     /// NeoForge's `Minecraft.rollbackResourcePacks`: reset the selection and
     /// reload only if an optional pack was selected; otherwise show the error.
     pub fn selection_reload_failed(&mut self, lp: &mut crate::game::ClientTurn, error: &str) {
+        #[cfg(target_os = "ios")]
+        finish_trace("SELECTION_ROLLBACK");
         log::warn!("Sunrise: resource reload failed: {error}");
         let mut all = packs::discover(&self.common.vanilla_root(), &packs_dir());
         all.extend(
@@ -414,6 +489,10 @@ impl crate::game::ClientGame<'_> {
         {
             self.client.pending_pack_reload = true;
             return Ok(());
+        }
+        #[cfg(target_os = "ios")]
+        if kind == ReloadKind::Selection {
+            mark_loading(&self.client.settings.resource_packs);
         }
         self.common
             .join_world_rest()
@@ -647,7 +726,7 @@ impl crate::game::ClientGame<'_> {
         if let Some(renderer) = &mut self.client.renderer.0 {
             renderer.release_surface();
         }
-        let renderer = match self
+        let staged_renderer = match self
             .client
             .window
             .0
@@ -682,9 +761,14 @@ impl crate::game::ClientGame<'_> {
                 })
             })
             .transpose()
-        {
-            // TODO(sunrise-sync): pocket dropped its `probe` and traced RENDERER_OK/
-            // RENDERER_ERROR here (patrix_stage); that pair is not ported yet.
+        };
+        #[cfg(target_os = "ios")]
+        patrix_stage(if staged_renderer.is_ok() {
+            "RENDERER_OK"
+        } else {
+            "RENDERER_ERROR"
+        });
+        let renderer = match staged_renderer {
             Ok(renderer) => renderer,
             Err(error) => {
                 if let Some(renderer) = &mut self.client.renderer.0 {

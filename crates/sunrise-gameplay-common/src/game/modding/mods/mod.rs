@@ -2219,18 +2219,18 @@ pub trait ModGameExt1<'__sg>: crate::game::SideGame<'__sg> {
         #[cfg(target_os = "ios")]
         {
             // Compare the actual host registry with IPA metadata, not download receipts.
+            use crate::game::native_hooks::base::BaseGameExt1 as _;
             let advertised = crate::game::ios_bundled_mods();
+            let mods_list = crate::game::Side::mods_list(self.side_state());
             // Legacy mixins populate NativePage via list_old_native_mods, not SDK built().
             let legacy = |id: &str| {
-                self.settings
-                    .mods
-                    .installed
+                mods_list.installed
                     .iter()
                     .any(|row| row.id == id && row.native.is_some() && row.problem.is_none())
             };
             let mut enabled = 0;
             for m in built {
-                let on = !self.settings.mods.disabled.contains(m.id);
+                let on = !mods_list.disabled.contains(m.id);
                 enabled += usize::from(on);
                 match advertised.iter().find(|(id, _)| id == m.id) {
                     Some((_, v)) if v == m.version => {}
@@ -2259,7 +2259,8 @@ pub trait ModGameExt1<'__sg>: crate::game::SideGame<'__sg> {
                 "[Mods] stage=start sdk={} enabled={enabled} metadata={} adapters={:#x}",
                 built.len(),
                 advertised.len(),
-                self.settings.extras.local_tools
+                // Extras (the adapters mask) is the client's settings; this crate has no copy.
+                0
             );
             for id in [
                 "connected_textures",
@@ -2282,7 +2283,7 @@ pub trait ModGameExt1<'__sg>: crate::game::SideGame<'__sg> {
                 };
                 let state = if version == "absent" {
                     "unavailable"
-                } else if self.settings.mods.disabled.contains(id) {
+                } else if mods_list.disabled.contains(id) {
                     "disabled"
                 } else {
                     "enabled"

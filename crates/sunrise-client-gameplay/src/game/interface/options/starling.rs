@@ -28,12 +28,13 @@ pub(super) fn mod_focus(focused: bool) -> bool {
 
 /// Starling: on a phone a menu over the world (pause, inventory, ...) draws at most 60 frames a
 /// second. A paused game's menu draws its kept backdrop (`menu_blur_cache`) so cheaply that it
-/// ran at 300+ FPS, warming the phone for nothing. A computer keeps its limit.
-pub(super) fn menu_frame_cap(limit: i32, has_screen: bool) -> i32 {
-    if cfg!(target_os = "android") && has_screen {
-        limit.min(60)
-    } else {
+/// ran at 300+ FPS, warming the phone for nothing. A computer keeps its limit, and so does
+/// Unlock FPS outside iOS menus.
+pub(super) fn menu_frame_cap(limit: i32, has_screen: bool, unlock_fps: bool) -> i32 {
+    if (unlock_fps && !super::IOS_FRAME_POLICY) || !(sunrise_client::PHONE && has_screen) {
         limit
+    } else {
+        limit.min(60)
     }
 }
 

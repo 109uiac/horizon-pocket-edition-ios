@@ -24,6 +24,7 @@ use sunrise_gameplay_common::game::pack_finders_common::CommonGameExt1 as _;
 use winit::{event::MouseButton, keyboard::KeyCode, window::Fullscreen};
 
 const UNLIMITED_FRAMERATE: i32 = 260;
+const IOS_FRAME_POLICY: bool = cfg!(target_os = "ios");
 
 /// A Sunrise setting that lowers the frame limit below vanilla's own (#7242), for the overlay.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1279,6 +1280,7 @@ impl crate::game::ClientGame<'_> {
         let vanilla = menu_frame_cap(
             framerate_limit(self.client.settings.max_fps as i32, context),
             context.has_screen,
+            self.client.settings.sunrise.unlock_fps,
         );
         let limit = self.client.settings.sunrise.battery_limit(
             vanilla,

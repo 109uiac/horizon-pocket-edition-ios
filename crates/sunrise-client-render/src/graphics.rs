@@ -961,6 +961,9 @@ pub struct Graphics {
     pub stats_mask: u8,
     /// FPS, CPU, GPU, device, RAM, world, thermal. Anchor, scale, alpha, foreground, background, X/Y percentages (255 = anchor).
     pub stats_style: [[u8; 7]; 7],
+    /// Unlock FPS: the framerate limit does not hold in gameplay (on iOS it still
+    /// holds in menus, where the kept backdrop would otherwise run at hundreds of FPS).
+    pub unlock_fps: bool,
     /// Mali Fast Terrain (experimental): Adreno's cheaper solid terrain, flat draws and quad cache
     /// on a Mali GPU behind Android's Vulkan (`gfx::adreno::adreno_vulkan`). Off by default; saved
     /// only when on.
@@ -1090,6 +1093,7 @@ impl Default for Graphics {
             ray_tracing: false,
             stats_mask: 63,
             stats_style: [[0, 100, 70, 0, 0, 255, 255]; 7],
+            unlock_fps: cfg!(target_os = "ios"),
             mali_fast_terrain: false,
             submit_thread: true,
             shader_pack_guard: true,
@@ -1350,6 +1354,7 @@ impl Graphics {
                 "hdrSmoothGradients" => g.hdr_smooth_gradients = flag(g.hdr_smooth_gradients),
                 "rayTracing" => g.ray_tracing = flag(g.ray_tracing),
                 "statsMask" => g.stats_mask = value.parse::<u8>().unwrap_or(g.stats_mask) & 63,
+                "unlockFps" => g.unlock_fps = cfg!(target_os = "ios") || flag(g.unlock_fps),
                 "statsStyle" => {
                     for (style, row) in g.stats_style.iter_mut().zip(value.split(';')) {
                         for (field, entry) in style.iter_mut().zip(row.split(',')) {
@@ -1422,7 +1427,7 @@ impl Graphics {
     }
     pub fn serialize(&self) -> String {
         let mut text = format!(
-            "preset:{}\nlodDistance:{}\nfarDetail:{}\ncaveCulling:{}\nentityCulling:{}\nentityCullingPrecheck:{}\nparticleCulling:{}\nleafCulling:{}\nopaqueIce:{}\nblockEntityCacheShulkerBoxes:{}\nblockEntityCacheSigns:{}\nblockEntityCacheDecoratedPots:{}\nblockEntityCacheBells:{}\nblockEntityCacheChests:{}\nblockEntityCacheBanners:{}\nblockEntityCacheCopperGolemStatues:{}\nchunkUpdates:{}\nuploadBudgetKiB:{}\ntextureBudgetMiB:{}\nsky:{}\nfog:{}\nweather:{}\nanimatedTextures:{}\nditherCutoutMips:{}\npresentMode:{}\nframePacing:{}\nworkers:{}\nresolutionScale:{}\ndynamicResolution:{}\ntargetFps:{}\nfxaa:{}\ntaa:{}\nupscaling:{}\nupscalingSharpness:{}\nscreenshotQuality:{}\nframeGeneration:{}\nhdr:{}\nhdrPaperWhite:{}\nhdrPeak:{}\nhdrBlackLevel:{}\nhdrUiNits:{}\nhdrLighting:{}\nbatteryMode:{}\nshadowCache:{}\ngraphicsApi:{}\npickedShaderPack:{}\nshadersProfile:{}\nbatchTranslucent:{}\nhdrSmoothGradients:{}\ngpuCullingMode:{}\ngpuCulling:{}\ngpuCullingWritten:{}\nparallelTick:{}\nrayTracing:{}\nramBudget:{}\njetsamGuard:{}\nstatsMask:{}\n",
+            "preset:{}\nlodDistance:{}\nfarDetail:{}\ncaveCulling:{}\nentityCulling:{}\nentityCullingPrecheck:{}\nparticleCulling:{}\nleafCulling:{}\nopaqueIce:{}\nblockEntityCacheShulkerBoxes:{}\nblockEntityCacheSigns:{}\nblockEntityCacheDecoratedPots:{}\nblockEntityCacheBells:{}\nblockEntityCacheChests:{}\nblockEntityCacheBanners:{}\nblockEntityCacheCopperGolemStatues:{}\nchunkUpdates:{}\nuploadBudgetKiB:{}\ntextureBudgetMiB:{}\nsky:{}\nfog:{}\nweather:{}\nanimatedTextures:{}\nditherCutoutMips:{}\npresentMode:{}\nframePacing:{}\nworkers:{}\nresolutionScale:{}\ndynamicResolution:{}\ntargetFps:{}\nfxaa:{}\ntaa:{}\nupscaling:{}\nupscalingSharpness:{}\nscreenshotQuality:{}\nframeGeneration:{}\nhdr:{}\nhdrPaperWhite:{}\nhdrPeak:{}\nhdrBlackLevel:{}\nhdrUiNits:{}\nhdrLighting:{}\nbatteryMode:{}\nshadowCache:{}\ngraphicsApi:{}\npickedShaderPack:{}\nshadersProfile:{}\nbatchTranslucent:{}\nhdrSmoothGradients:{}\ngpuCullingMode:{}\ngpuCulling:{}\ngpuCullingWritten:{}\nparallelTick:{}\nrayTracing:{}\nramBudget:{}\njetsamGuard:{}\nstatsMask:{}\nunlockFps:{}\n",
             self.preset.name(),
             self.lod_distance,
             self.far_detail.name(),
@@ -1483,6 +1488,7 @@ impl Graphics {
             self.ram_budget.name(),
             bool_text(self.jetsam_guard),
             self.stats_mask,
+            bool_text(self.unlock_fps),
         );
         if let Some(driver) = &self.hdr_failed_start {
             text += &format!("hdrFailedStart:{driver}\n");
@@ -1901,6 +1907,7 @@ mod tests {
             ray_tracing: true,
             stats_mask: 63,
             stats_style: [[0, 100, 70, 0, 0, 255, 255]; 7],
+            unlock_fps: true,
             mali_fast_terrain: true,
             submit_thread: false,
             shader_pack_guard: false,

@@ -5523,6 +5523,7 @@ mod tests {
             pings: Arc::default(),
             serial: next_serial(),
             payload_output: std::sync::OnceLock::new(),
+            voice: Arc::default(),
         };
         let mut server = Connection::local(server);
         let payload = |size| {
@@ -5568,6 +5569,7 @@ mod tests {
             serial: next_serial(),
             far: Arc::default(),
             payload_output: std::sync::OnceLock::new(),
+            voice: Arc::default(),
         };
         let (mut server, _server_writer) = Connection::local(server).split();
         server
@@ -5788,6 +5790,7 @@ mod tests {
             pings: Arc::default(),
             serial: next_serial(),
             payload_output: std::sync::OnceLock::new(),
+            voice: Arc::default(),
         };
         let (thread_writer, thread_configuring, thread_recorder, thread_cookies) = (
             session.writer.clone(),
@@ -6186,6 +6189,7 @@ mod tests {
             pings: Arc::default(),
             serial: next_serial(),
             payload_output: std::sync::OnceLock::new(),
+            voice: Arc::default(),
         };
         let recorder = TestRecorder::default();
         session.start_recording(recorder.clone(), |_| {});

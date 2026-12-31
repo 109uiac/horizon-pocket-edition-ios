@@ -290,7 +290,7 @@ impl Opt {
 
     pub(crate) fn caption(self) -> &'static str {
         match self {
-            Opt::AndroidInputSelection => "Input device",
+            Opt::AndroidInputSelection => "输入设备",
             Opt::TouchMode => "Control scheme",
             Opt::TouchCrosshairGestures => "Touch gestures",
             Opt::TouchControlHub => "Control hub button",
@@ -334,7 +334,7 @@ impl Opt {
             Opt::AndroidGyroscope => "Gyroscope aiming",
             Opt::AndroidGyroSensitivity => "Gyroscope sensitivity",
             Opt::TouchSwapJumpSneak => "Swap jump / sneak",
-            Opt::TouchAutoSprint => "Auto Sprint",
+            Opt::TouchAutoSprint => "自动疾跑",
             Opt::TouchAvoidCutout => "Avoid camera cutout",
             Opt::TouchDrawer => "Control drawer",
             Opt::TouchDrawerSide => "Drawer edge",
@@ -5118,12 +5118,12 @@ impl OptionsUi {
                     rows.extend(self.cape_rows());
                     return rows;
                 }
-                let model = if page.choice.slim { "Slim" } else { "Classic" };
+                let model = if page.choice.slim { "纤细" } else { "经典" };
                 let model = button(
                     0.0,
                     0.0,
                     150.0,
-                    Text::literal(format!("Model: {model}")),
+                    Text::literal(format!("模型：{model}")),
                     Act::SkinModel,
                 );
                 // The default skin's model goes with it (Steve's or Alex's, by the UUID).
@@ -5150,12 +5150,12 @@ impl OptionsUi {
                     Some(model),
                 ));
                 let elyby = |width: f32| {
-                    let on = if page.elyby { "ON" } else { "OFF" };
+                    let on = if page.elyby { "开" } else { "关" };
                     button(
                         0.0,
                         0.0,
                         width,
-                        Text::literal(format!("Ely.by Skins: {on}")),
+                        Text::literal(format!("Ely.by 皮肤：{on}")),
                         Act::ElyBySkins,
                     )
                 };
@@ -5351,7 +5351,7 @@ impl OptionsUi {
                             0.,
                             0.,
                             150.,
-                            Text::literal("Touch Controls..."),
+                            Text::literal("触屏控制..."),
                             Act::Push(Page::Touch),
                         ),
                         Some(button(
@@ -5403,7 +5403,7 @@ impl OptionsUi {
                         0.,
                         0.,
                         150.,
-                        Text::literal("Bedrock Inventory: ").append(on_off(s.bedrock_inventory)),
+                        Text::literal("基岩版背包：").append(on_off(s.bedrock_inventory)),
                         Act::BedrockInventory,
                     ),
                     Some(if android {
@@ -5413,7 +5413,7 @@ impl OptionsUi {
                             0.,
                             0.,
                             150.,
-                            Text::literal("Customize Layout..."),
+                            Text::literal("自定义布局..."),
                             Act::CustomButtons,
                         )
                     }),
@@ -5563,7 +5563,7 @@ impl OptionsUi {
                         0.0,
                         0.0,
                         310.0,
-                        Text::literal("Customize Touch & GoyControl Layout..."),
+                        Text::literal("自定义触屏布局..."),
                         Act::TouchLayout,
                     ),
                     None,
@@ -5626,13 +5626,13 @@ impl OptionsUi {
                             0.0,
                             0.0,
                             150.0,
-                            Text::literal("Delete"),
+                            Text::literal("删除"),
                             Act::CustomDelete(b.id),
                         )),
                     ));
                 }
                 rows.push(Row::Buttons(
-                    button(0.0, 0.0, 310.0, Text::literal("Add Button"), Act::CustomAdd),
+                    button(0.0, 0.0, 310.0, Text::literal("添加按钮"), Act::CustomAdd),
                     None,
                 ));
                 rows
@@ -5677,14 +5677,14 @@ impl OptionsUi {
                             0.0,
                             0.0,
                             150.0,
-                            Text::literal(format!("Icon: {look}")),
+                            Text::literal(format!("图标：{look}")),
                             Act::Push(Page::CustomPick(id, CustomPick::Icon)),
                         ),
                         Some(button(
                             0.0,
                             0.0,
                             150.0,
-                            Text::literal("Draw or Import..."),
+                            Text::literal("绘制或导入..."),
                             Act::CustomDraw(id),
                         )),
                     ),
@@ -5767,7 +5767,7 @@ impl OptionsUi {
                         0.0,
                         0.0,
                         310.0,
-                        Text::literal("No Icon: Its Name"),
+                        Text::literal("无图标：显示名字"),
                         Act::CustomIcon(id, None),
                     ),
                     None,

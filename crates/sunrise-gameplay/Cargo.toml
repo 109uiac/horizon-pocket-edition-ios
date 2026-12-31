@@ -33,6 +33,8 @@ sunrise-mod-runtime = { path = "../sunrise-mod-runtime" }
 sunrise-threads = { path = "../sunrise-threads" }
 sunrise-world = { path = "../sunrise-world" }
 sunrise-sim = { path = "../sunrise-sim" }
+# Shared worlds: a save its players keep outside the game (shared_checkpoint).
+horizon-shared-worlds = { path = "../horizon-shared-worlds" }
 sunrise-level = { path = "../sunrise-level" }
 sunrise-entity-data = { path = "../sunrise-entity-data", optional = true }
 smallvec = { version = "1", features = ["const_new"] }

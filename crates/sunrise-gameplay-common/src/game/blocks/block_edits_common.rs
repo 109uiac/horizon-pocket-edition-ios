@@ -18,6 +18,19 @@ impl crate::game::CommonGame<'_> {
         self.world_column_height(&lp.lv.world, h, x, z)
     }
 
+    /// Each column's height on `h` as `edit_height` reads it, none where its chunk is not loaded.
+    pub fn loaded_column_heights(&self, columns: &[(i32, i32)], h: Heightmap) -> Vec<Option<i32>> {
+        columns
+            .iter()
+            .map(|&(x, z)| {
+                self.level
+                    .chunks
+                    .contains_key(&(x >> 4, z >> 4))
+                    .then(|| self.world_column_height(&self.level, h, x, z))
+            })
+            .collect()
+    }
+
     /// One above the highest block of column (x, z) in `world` that counts on heightmap `h`, or
     /// the bottom of the column (also where it is not loaded).
     pub fn world_column_height(&self, world: &World, h: Heightmap, x: i32, z: i32) -> i32 {

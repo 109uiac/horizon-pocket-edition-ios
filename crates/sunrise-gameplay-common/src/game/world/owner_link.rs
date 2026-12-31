@@ -77,6 +77,11 @@ pub enum OwnerRequest {
     /// Tests reach into the server thread's `Game` (`Integrated::call`, `Integrated::post`).
     #[cfg(any())]
     InTest(Box<dyn FnOnce(&mut crate::game::ServerGame<'_>) + Send>),
+    /// Starling: run this task on the server thread between two ticks, not awaited
+    /// (`Integrated::execute`): a boxed `Box<dyn FnOnce(&mut ServerGame, &mut ServerTurn)>`
+    /// the server side downcasts. The `Any` box keeps the common side free of the
+    /// server game type, as `TestTask` does for tests.
+    RunOnServer(Box<dyn std::any::Any + Send>),
     #[cfg(feature = "test-owner-requests")]
     TestTask(Box<dyn std::any::Any + Send>),
 }

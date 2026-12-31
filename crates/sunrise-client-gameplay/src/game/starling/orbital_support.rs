@@ -47,23 +47,11 @@ const SOUND_PACK_STAMP: &str = ".orbital-sounds-0.5.20.ok";
 const SOUND_MCMETA: &[u8] =
     br#"{"pack":{"pack_format":55,"supported_formats":[15,99],"description":"Orbital Laser v0.5.20 Sounds"}}"#;
 
-#[derive(Clone, Debug)]
-pub(crate) struct OrbitalBlockRun {
-    pub x: i32,
-    pub z: i32,
-    pub y: i32,
-    pub height: u32,
-    pub block: u16,
-    pub surface: Option<Heightmap>,
-    pub only: Option<u32>,
-}
-
-#[derive(Clone, Debug, Default)]
-pub(crate) struct OrbitalBlockEdit {
-    pub palette: Vec<String>,
-    pub filters: Vec<String>,
-    pub runs: Vec<OrbitalBlockRun>,
-}
+// Starling: the edit shapes live on the shared game (`orbital_edit_common`): the
+// server thread applies them there, this side queues them.
+pub(crate) use sunrise_gameplay_common::game::orbital_edit_common::{
+    OrbitalBlockEdit, OrbitalBlockRun,
+};
 
 #[allow(dead_code)]
 #[derive(Clone, Debug)]
@@ -195,7 +183,7 @@ thread_local! {
     static ORBITAL_CONTENT_HMOD: RefCell<Option<&'static [u8]>> = const { RefCell::new(None) };
 }
 
-use sunrise_gameplay_common::game::modding::mods::ModsState;
+use sunrise_gameplay_common::game::mods::ModsState;
 
 impl ModsState {
     /// Hook point called at the end of `ModsState::select` so `orbital` can register its
@@ -448,7 +436,11 @@ pub(crate) fn orbital_set_player_flying_speed(&mut self, player: u128, speed: Op
     /// Queue work directly onto the local integrated server thread when present.
     pub(crate) fn orbital_execute_on_integrated(
         &self,
-        f: impl FnOnce(&mut Game<'_>) + Send + 'static,
+        f: impl FnOnce(
+                &mut sunrise_gameplay::game::ServerGame<'_>,
+                &mut sunrise_gameplay::game::server_side::ServerTurn,
+            ) + Send
+            + 'static,
     ) -> bool {
         if let Some(server) = &self.client.integrated {
             server.execute(f);
@@ -709,9 +701,25 @@ fn orbital_owner_flying_speed(&mut self, speed: f32) {
             return;
         }
         if let Some(server) = &self.client.integrated {
-            server.execute(move |g| {
-                g.in_owner_level(|g| g.orbital_exec_commands_here(&commands));
-            });
+            // The server thread's console, in order, at console permission
+            // (`ControlRequest::ConsoleCommand`): the `execute` + `in_owner_level` +
+            // `orbital_exec_commands_here` path this used needs the window-side console
+            // hook Sunrise has no equivalent of. Forceload lines are held on this side
+            // first, as before.
+            let dim = self.orbital_dim().id().to_owned();
+            for raw in commands {
+                let line = raw.trim_start_matches('/').to_owned();
+                if self.orbital_try_forceload(&dim, &line) {
+                    continue;
+                }
+                let (reply, _rx) = std::sync::mpsc::sync_channel(1);
+                server.tell(sunrise_gameplay_common::game::owner_link::OwnerRequest::Control(
+                    sunrise_gameplay_common::game::owner_link::ControlRequest::ConsoleCommand {
+                        command: line,
+                        reply,
+                    },
+                ));
+            }
             return;
         }
         if self.client.remote.is_some() {
@@ -761,7 +769,7 @@ fn orbital_owner_flying_speed(&mut self, speed: f32) {
         if !self.native_level_open(dimension) {
             return Err(format!("{dimension} is not the level being ticked"));
         }
-        self.orbital_apply_edit_here(edit)
+        self.orbital_apply_edit_here(edit, &mut Vec::new())
     }
 
     /// Read columns and optional full property states in `dimension` when it is being ticked.
@@ -843,10 +851,16 @@ fn orbital_owner_flying_speed(&mut self, speed: f32) {
             return;
         }
         if let Some(server) = &self.client.integrated {
-            server.execute(move |g| {
-                g.in_owner_level(|g| {
-                    if let Err(e) = g.orbital_apply_edit_here(&edit) {
+            server.execute(move |g, lp| {
+                // `Err` when the owner's level isn't loaded: the edit is put off (the
+                // caller retries on a later tick), never applied to another level.
+                let mut removed = Vec::new();
+                let _ = g.in_owner_level(lp, |g, lp| {
+                    if let Err(e) = g.orbital_apply_edit_here(&edit, &mut removed) {
                         log::warn!("[orbital] edit-blocks left out: {e}");
+                    }
+                    for pos in &removed {
+                        g.jukebox_removed(lp, *pos);
                     }
                 });
             });
@@ -855,158 +869,11 @@ fn orbital_owner_flying_speed(&mut self, speed: f32) {
         if self.client.remote.is_some() {
             return;
         }
-        if let Err(e) = self.orbital_apply_edit_here(&edit) {
+        if let Err(e) = self.orbital_apply_edit_here(&edit, &mut Vec::new()) {
             log::warn!("[orbital] edit-blocks left out: {e}");
         }
     }
 
-    fn orbital_apply_edit_here(&mut self, edit: &OrbitalBlockEdit) -> Result<u64, String> {
-        if edit.filters.len() > 65_536 {
-            return Err("more than 65536 filters".into());
-        }
-        let parse = |name: &str, testing: bool| -> Result<BlockInput, String> {
-            let mut reader = Reader::new(name);
-            let b = block::parse(&mut reader, &self.common.ui.registries, testing)
-                .map_err(|e| format!("{name:?}: {}", e.message.plain()))?;
-            if reader.can_read() {
-                return Err(format!("{name:?}: more after the block"));
-            }
-            Ok(b)
-        };
-        let mut palette = Vec::with_capacity(edit.palette.len());
-        for name in &edit.palette {
-            let b = parse(name, false)?;
-            let state = self
-                .block_state(&b)
-                .map_err(|e| format!("{name:?}: {}", e.message.plain()))?;
-            palette.push(state.0);
-        }
-        let filters = edit
-            .filters
-            .iter()
-            .map(|f| parse(f, true))
-            .collect::<Result<Vec<_>, _>>()?;
-        let min_y = self.common.level.shape.min_y;
-        let mut heights: FxHashMap<(i32, i32, u8), i32> = FxHashMap::default();
-        let mut runs = Vec::with_capacity(edit.runs.len());
-        for r in &edit.runs {
-            if r.height == 0 {
-                continue;
-            }
-            let Some(&state) = palette.get(r.block as usize) else {
-                return Err(format!("palette index {} out of bounds", r.block));
-            };
-            if let Some(only) = r.only
-                && only as usize >= filters.len()
-            {
-                return Err(format!("filter index {only} out of bounds"));
-            }
-            let base = match r.surface {
-                None => i64::from(r.y),
-                Some(h) => {
-                    let key = (r.x, r.z, heightmap_code(h));
-                    let top = *heights.entry(key).or_insert_with(|| {
-                        self.loaded_column_heights(&[(r.x, r.z)], h)[0].unwrap_or(min_y)
-                    });
-                    i64::from(top) + i64::from(r.y)
-                }
-            };
-            let clamp = |v: i64| v.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32;
-            runs.push(Run {
-                x: r.x,
-                z: r.z,
-                y0: clamp(base),
-                y1: clamp(base + i64::from(r.height) - 1),
-                state,
-                only: r.only.map(|f| f as u16),
-            });
-        }
-        self.ensure_stateful_entity_table();
-        let stateful = self.common.level.block_entities.stateful_entities();
-        let registry = self.common.pack.assets.registry;
-        // Starling TODO(sunrise-sync): the world's own tables
-        // (`Side::world_tables`) are not reachable from here yet; the pack
-        // tables stand in.
-        let world_items = self.common.res.items();
-        let tags = [&self.common.res.items().block_tags, &world_items.block_tags];
-        let facts = self.common.res.facts();
-        let watched = &self.common.level_data.sculk_watched;
-        let out = self.common.level.edit_runs(
-            &runs,
-            |f, s| {
-                block_input_matches(
-                    registry,
-                    tags,
-                    &filters[f as usize],
-                    BlockStateId(s),
-                )
-            },
-            |s| {
-                let f = facts.get(BlockStateId(s));
-                watched.get(s as usize).copied().unwrap_or(false)
-                    || f.block_entity
-                    || stateful.get(s as usize).copied().unwrap_or(false)
-                    || BlockEntity::for_block(&f.name).is_some()
-            },
-        );
-        let mut none_entities: FxHashSet<u32> = FxHashSet::default();
-        let mut removed_jukeboxes = Vec::new();
-        for &((x, y, z), old, new) in &out.tracked {
-            let watches = |id: u32| {
-                self.common
-                    .level_data
-                    .sculk_watched
-                    .get(id as usize)
-                    .copied()
-                    .unwrap_or(false)
-            };
-            if watches(old) || watches(new) {
-                self.common.level.watched_writes.push(
-                    sunrise_level::world::WatchedWrite::from_retiring(
-                        (x, y, z),
-                        old,
-                        new,
-                        true,
-                        None,
-                        None,
-                    ),
-                );
-            }
-            self.common.level.block_entities.state_changed((x, y, z), old, new);
-            let (was, now) = (
-                self.common.res.facts().get(BlockStateId(old)).name.clone(),
-                self.common.res.facts().get(BlockStateId(new)).name.clone(),
-            );
-            let fits = was == now
-                && self
-                    .world
-                    .block_entities
-                    .get(&(x, y, z))
-                    .is_some_and(|e| e.fits(&now));
-            if !fits {
-                if was != now {
-                    removed_jukeboxes.push([x, y, z]);
-                }
-                self.common.level.block_entities.remove(&(x, y, z));
-                if !none_entities.contains(&new) {
-                    match self.new_block_entity_for_state(BlockStateId(new)) {
-                        Some(entity) => {
-                            self.common.level.block_entities.insert((x, y, z), entity);
-                        }
-                        None => {
-                            none_entities.insert(new);
-                        }
-                    }
-                }
-            }
-        }
-        for pos in removed_jukeboxes {
-            self.jukebox_removed(pos);
-        }
-        Ok(out.changed)
-    }
-
-    /// Queue an asynchronous surface-height read on the world's authoritative thread.
     pub(crate) fn orbital_request_surface(
         &mut self,
         tag: u32,
@@ -1020,8 +887,10 @@ fn orbital_owner_flying_speed(&mut self, speed: f32) {
             }
         };
         if let Some(server) = &self.client.integrated {
-            server.execute(move |g| {
-                let heights = g.in_owner_level(|g| g.loaded_column_heights(&columns, heightmap));
+            server.execute(move |g, lp| {
+                let heights = g
+                    .in_owner_level(lp, |g, _lp| g.loaded_column_heights(&columns, heightmap))
+                    .unwrap_or_else(|_| vec![None; columns.len()]);
                 finish(heights);
             });
             return;
@@ -1060,10 +929,21 @@ fn orbital_owner_flying_speed(&mut self, speed: f32) {
             }
         };
         if let Some(server) = &self.client.integrated {
-            server.execute(move |g| {
-                let out = g.in_owner_level(|g| {
-                    g.orbital_read_columns_here(&columns, heightmap, span, &states)
-                });
+            server.execute(move |g, lp| {
+                let out = g
+                    .in_owner_level(lp, |g, _lp| {
+                        g.orbital_read_columns_here(&columns, heightmap, span, &states)
+                    })
+                    .unwrap_or_else(|_| {
+                        let per = span.0.saturating_add(span.1) as usize;
+                        OrbitalColumnBlocks {
+                            tag: 0,
+                            palette: Vec::new(),
+                            bases: vec![None; columns.len()],
+                            blocks: vec![0; columns.len().saturating_mul(per)],
+                            tints: vec![0; columns.len().saturating_mul(3)],
+                        }
+                    });
                 finish(out);
             });
             return;
@@ -1092,118 +972,6 @@ fn orbital_owner_flying_speed(&mut self, speed: f32) {
         })
     }
 
-    fn orbital_read_columns_here(
-        &self,
-        columns: &[(i32, i32)],
-        heightmap: Heightmap,
-        (below, above): (u32, u32),
-        states: &[String],
-    ) -> OrbitalColumnBlocks {
-        let started = Instant::now();
-        let whole: Vec<BlockInput> = states
-            .iter()
-            .filter_map(|name| {
-                let mut reader = Reader::new(name);
-                match block::parse(&mut reader, &self.common.ui.registries, true) {
-                    Ok(b) if !reader.can_read() => Some(b),
-                    _ => None,
-                }
-            })
-            .collect();
-        let registry = self.common.pack.assets.registry;
-        // Starling TODO(sunrise-sync): the world's own tables
-        // (`Side::world_tables`) are not reachable from here yet; the pack
-        // tables stand in.
-        let world_items = self.common.res.items();
-        let tags = [&self.common.res.items().block_tags, &world_items.block_tags];
-        let bases = self.loaded_column_heights(columns, heightmap);
-        let per = below.saturating_add(above) as usize;
-        if per == 0 || columns.len().saturating_mul(per) > (1 << 20) {
-            return OrbitalColumnBlocks {
-                tag: 0,
-                palette: Vec::new(),
-                bases: vec![None; columns.len()],
-                blocks: Vec::new(),
-                tints: vec![0; columns.len().saturating_mul(3)],
-            };
-        }
-        let mut blocks = Vec::with_capacity(columns.len() * per);
-        let mut palette: Vec<String> = Vec::new();
-        let mut seen: FxHashMap<u32, u16> = FxHashMap::default();
-        let facts = self.common.res.facts();
-        let mut index = |s: BlockStateId| -> u16 {
-            *seen.entry(s.0).or_insert_with(|| {
-                let name = if whole
-                    .iter()
-                    .any(|b| block_input_matches(registry, tags, b, s))
-                {
-                    self.state_string(s)
-                } else {
-                    facts.get(s).name.to_string()
-                };
-                let i = palette.iter().position(|n| *n == name).unwrap_or_else(|| {
-                    palette.push(name);
-                    palette.len() - 1
-                });
-                i as u16
-            })
-        };
-        let min_y = self.common.level.shape.min_y;
-        let top = min_y + self.common.level.shape.height - 1;
-        let biomes = self.common.res.biomes();
-        let mut tints = Vec::with_capacity(columns.len() * 3);
-        for (&(x, z), base) in columns.iter().zip(&bases) {
-            match base.and_then(|b| {
-                self.common.level
-                    .chunks
-                    .get(&(x >> 4, z >> 4))
-                    .map(|c| c.biome(x, b - 1, z))
-            }) {
-                Some(id) => {
-                    let b = biomes.get(id);
-                    tints.extend([
-                        biomes.grass(id, f64::from(x), f64::from(z)),
-                        b.foliage,
-                        b.water,
-                    ]);
-                }
-                None => tints.extend([0, 0, 0]),
-            }
-            match base {
-                Some(b) => {
-                    let y0 = b - below as i32;
-                    for y in y0..y0 + per as i32 {
-                        let s = if (min_y..=top).contains(&y) {
-                            self.common.level.block(x, y, z)
-                        } else {
-                            self.common.level.air
-                        };
-                        blocks.push(index(s));
-                    }
-                }
-                None => {
-                    let air = index(self.common.level.air);
-                    blocks.extend(std::iter::repeat_n(air, per));
-                }
-            }
-        }
-        let ms = started.elapsed().as_secs_f32() * 1000.0;
-        if self.common.options.spikes.is_some_and(|threshold| ms > threshold) {
-            log::info!(
-                "Horizon: slow orbital column read {ms:.1} ms ({} columns)",
-                columns.len()
-            );
-        }
-        OrbitalColumnBlocks {
-            tag: 0,
-            palette,
-            bases,
-            blocks,
-            tints,
-        }
-    }
-
-    /// Human-readable status of Orbital's 84 MB sound pack for `Options > Mods`.
     pub(crate) fn orbital_sound_status(&self) -> String {
         let stamp = self
             .native_instance_dir()

@@ -322,6 +322,8 @@ pub mod beacon_common;
 pub mod beehives_common;
 #[path = "game/blocks/block_edits_common.rs"]
 pub mod block_edits_common;
+#[path = "game/blocks/orbital_edit_common.rs"]
+pub mod orbital_edit_common;
 #[path = "game/blocks/block_entity_anims_common.rs"]
 pub mod block_entity_anims_common;
 #[path = "game/blocks/block_props.rs"]

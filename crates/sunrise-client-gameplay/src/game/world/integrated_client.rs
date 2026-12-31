@@ -141,6 +141,49 @@ impl Integrated {
         }
     }
     /// `execute`: send a request without waiting for it. False once the server has stopped.
+    /// Starling: `execute`: run a task on the server thread between two ticks, not
+    /// awaited. The task is boxed into `OwnerRequest::RunOnServer` (the server side
+    /// downcasts it) so the window never names the server game beyond this signature.
+    pub(in crate::game) fn execute(
+        &self,
+        f: impl FnOnce(
+                &mut sunrise_gameplay::game::ServerGame<'_>,
+                &mut sunrise_gameplay::game::server_side::ServerTurn,
+            ) + Send
+            + 'static,
+    ) {
+        let task: Box<
+            dyn FnOnce(
+                    &mut sunrise_gameplay::game::ServerGame<'_>,
+                    &mut sunrise_gameplay::game::server_side::ServerTurn,
+                ) + Send,
+        > = Box::new(f);
+        self.tell(OwnerRequest::RunOnServer(Box::new(task)));
+    }
+
+    /// Starling: `call`: a task on the server thread between two ticks, its answer
+    /// awaited as `ask` does (`None` once the server stopped or after the timeout).
+    pub(in crate::game) fn call<T: Send + 'static>(
+        &self,
+        f: impl FnOnce(
+                &mut sunrise_gameplay::game::ServerGame<'_>,
+                &mut sunrise_gameplay::game::server_side::ServerTurn,
+            ) -> T
+            + Send
+            + 'static,
+    ) -> Option<T> {
+        self.ask(|reply| {
+            let task: Box<
+                dyn FnOnce(
+                        &mut sunrise_gameplay::game::ServerGame<'_>,
+                        &mut sunrise_gameplay::game::server_side::ServerTurn,
+                    ) + Send,
+            > = Box::new(move |g, lp| {
+                let _ = reply.send(f(g, lp));
+            });
+            OwnerRequest::RunOnServer(Box::new(task))
+        })
+    }
     pub(in crate::game) fn tell(&self, request: OwnerRequest) -> bool {
         self.tasks.send(request).is_ok()
     }

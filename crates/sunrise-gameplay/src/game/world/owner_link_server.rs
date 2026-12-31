@@ -15,6 +15,15 @@ const OWNER_LEVEL_REFUSED: &str = "the owner's level cannot be entered";
 pub type ClientHandoff<'a> =
     dyn FnMut(&mut crate::game::ServerGame<'_>, &mut crate::game::server_side::ServerTurn) + 'a;
 
+/// Starling: the task `OwnerRequest::RunOnServer` carries (`Integrated::execute`/`call`):
+/// the closure runs on the server thread between two ticks, `lp` its turn.
+type ServerTask = Box<
+    dyn FnOnce(
+            &mut crate::game::ServerGame<'_>,
+            &mut crate::game::server_side::ServerTurn,
+        ) + Send,
+>;
+
 #[cfg(feature = "test-support")]
 type TestTask = Box<
     dyn FnOnce(
@@ -106,6 +115,10 @@ impl crate::game::ServerGame<'_> {
             OwnerRequest::SaveForBackground => self.save_for_background_here(lp),
             #[cfg(any())]
             OwnerRequest::InTest(task) => task(self),
+            OwnerRequest::RunOnServer(task) => {
+                let task = task.downcast::<ServerTask>().expect("owner server task type");
+                task(self, lp);
+            }
             #[cfg(feature = "test-support")]
             OwnerRequest::TestTask(task) => {
                 let task = task.downcast::<TestTask>().expect("owner test task type");
@@ -342,5 +355,44 @@ impl crate::game::ServerGame<'_> {
             self.lan_apply_settings(lp, wanted.guest_commands, wanted.force);
         }
         (closed, self.published_port())
+    }
+}
+
+impl crate::game::ServerGame<'_> {
+    /// Starling: the server thread: a checkpoint in place of an autosave. Everything is
+    /// saved and written first; the changed files are then copied aside while nothing
+    /// writes to them, and upload behind the game. False when it was put off (an upload
+    /// still runs, or a write came in between): the caller tries again soon.
+    pub(crate) fn shared_checkpoint(
+        &mut self,
+        lp: &mut crate::game::server_side::ServerTurn,
+        hosting: &horizon_shared_worlds::session::Hosting,
+    ) -> sunrise_game_data::Result<bool> {
+        if hosting.fenced() {
+            return Ok(true);
+        }
+        if hosting.uploading() {
+            self.save_game_with(lp, false)?;
+            return Ok(false);
+        }
+        let started = std::time::Instant::now();
+        self.save_game(lp)?;
+        let saved = started.elapsed();
+        let stamp = sunrise_sim::save::write_count::stamp();
+        let taken = sunrise_sim::save::write_count::idle(stamp)
+            && match hosting.capture(&|| sunrise_sim::save::write_count::stamp() == stamp) {
+                Ok(taken) => taken,
+                Err(e) => {
+                    log::warn!("Shared worlds: the checkpoint wasn't taken: {e}");
+                    false
+                }
+            };
+        log::info!(
+            "Shared worlds: checkpoint {} (saving {} ms, copying {} ms)",
+            if taken { "taken" } else { "put off" },
+            saved.as_millis(),
+            started.elapsed().saturating_sub(saved).as_millis()
+        );
+        Ok(taken)
     }
 }

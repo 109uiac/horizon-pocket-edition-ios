@@ -741,7 +741,8 @@ impl crate::game::ServerGame<'_> {
     }
 
     /// Run `f` in a scope of the owner's level, which is never opened; a refusal is the caller's error.
-    pub(in crate::game::server_side) fn in_owner_level<T>(
+    // Starling: `pub` so the window's server tasks (orbital) can enter the owner's level.
+    pub fn in_owner_level<T>(
         &mut self,
         lp: &mut crate::game::server_side::ServerTurn,
         f: impl FnOnce(&mut Self, &mut crate::game::server_side::ServerTurn) -> T,

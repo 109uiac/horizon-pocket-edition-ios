@@ -1654,8 +1654,8 @@ impl ClientGame<'_> {
             &tr("uploading", "Uploading the world..."),
             true,
         );
-        server.execute(move |g| {
-            if let Err(e) = g.shared_checkpoint(&hosting) {
+        server.execute(move |g, lp| {
+            if let Err(e) = g.shared_checkpoint(lp, &hosting) {
                 log::warn!("Shared worlds: the checkpoint for the background failed: {e}");
             }
             // Let the system go on once the upload is over (or after a minute at most).
@@ -1672,39 +1672,6 @@ impl ClientGame<'_> {
         true
     }
 
-    /// The server thread: a checkpoint in place of an autosave. Everything is saved and written
-    /// first; the changed files are then copied aside while nothing writes to them, and upload
-    /// behind the game. False when it was put off (an upload still runs, or a write came in
-    /// between): the caller tries again soon.
-    pub(super) fn shared_checkpoint(&mut self, hosting: &Hosting) -> Result<bool> {
-        if hosting.fenced() {
-            return Ok(true);
-        }
-        if hosting.uploading() {
-            self.save_game_with(false)?;
-            return Ok(false);
-        }
-        let started = Instant::now();
-        self.save_game()?;
-        let saved = started.elapsed();
-        use sunrise_client::save::write_count as writes;
-        let stamp = writes::stamp();
-        let taken = writes::idle(stamp)
-            && match hosting.capture(&|| writes::stamp() == stamp) {
-                Ok(taken) => taken,
-                Err(e) => {
-                    log::warn!("Shared worlds: the checkpoint wasn't taken: {e}");
-                    false
-                }
-            };
-        log::info!(
-            "Shared worlds: checkpoint {} (saving {} ms, copying {} ms)",
-            if taken { "taken" } else { "put off" },
-            saved.as_millis(),
-            started.elapsed().saturating_sub(saved).as_millis()
-        );
-        Ok(taken)
-    }
 
     /// The server thread: whether the world must wait for its storage (or was taken).
     pub(super) fn shared_frozen(&self) -> bool {
@@ -1838,7 +1805,7 @@ impl ClientGame<'_> {
                 let hosting = host.hosting.clone();
                 let server = self.client.integrated.as_ref().ok_or("the world isn't open")?;
                 let taken = server
-                    .call(move |g| g.shared_checkpoint(&hosting).map_err(|e| e.to_string()))
+                    .call(move |g, lp| g.shared_checkpoint(lp, &hosting).map_err(|e| e.to_string()))
                     .ok_or(sunrise_gameplay_common::game::integrated_link::NO_ANSWER)??;
                 Ok(Some(json!({ "taken": taken })))
             }

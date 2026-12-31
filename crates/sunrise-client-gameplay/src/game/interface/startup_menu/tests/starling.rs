@@ -53,6 +53,7 @@ fn loading(receiver: std::sync::mpsc::Receiver<LoaderMsg>) -> Loading {
         audio: None,
         sound_registry: None,
         suspended: false,
+        early: Default::default(),
     }
 }
 

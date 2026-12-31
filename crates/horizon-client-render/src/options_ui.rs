@@ -5195,10 +5195,10 @@ impl OptionsUi {
                 // Offline play's skins: by the player's name, where nothing else gives one.
                 if page.elyby {
                     rows.push(Row::Note(
-                        "Ely.by Skins: a player without a skin shows the one".into(),
+                        "Ely.by 皮肤：没设皮肤的玩家显示".into(),
                     ));
                     rows.push(Row::Note(
-                        "their name has on ely.by (yours too, on Default)".into(),
+                        "其名字在 ely.by 上的那张（默认皮肤的你也是）".into(),
                     ));
                 }
                 rows.extend(layers);

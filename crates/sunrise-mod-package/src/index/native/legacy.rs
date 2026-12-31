@@ -140,7 +140,7 @@ impl Bundle {
             {
                 return Err(format!("invalid native bundle path: {name}"));
             }
-            if name == crate::manifest::WASM {
+            if name == "mod.wasm" {
                 return Err(WASM_GONE.into());
             }
             if content(&name) {

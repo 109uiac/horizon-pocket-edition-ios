@@ -159,10 +159,10 @@ impl Any {
         }
     }
 
-    pub fn version(&self) -> &str {
+    pub fn version(&self) -> String {
         match self {
-            Any::Flat(b) => &b.manifest.version,
-            Any::Legacy(b) => &b.manifest.version,
+            Any::Flat(b) => b.manifest.version.to_string(),
+            Any::Legacy(b) => b.manifest.version.clone(),
         }
     }
 

@@ -265,9 +265,9 @@ fn folder_mods_on(off: &BTreeSet<String>) -> (BTreeMap<String, String>, Vec<Stri
         }
         match &found {
             Any::Flat(_)
-                if mod_builds::names_a_mod(found.id(), found.version())
+                if mod_builds::names_a_mod(found.id(), &found.version())
                     && mod_builds::buildable_known().contains_key(found.id())
-                    && mod_builds::sdk_version(found.id()) == Some(found.version()) =>
+                    && mod_builds::sdk_version(found.id()) == Some(found.version().as_str()) =>
             {
                 on.insert(found.id().to_owned(), found.version().to_owned());
             }

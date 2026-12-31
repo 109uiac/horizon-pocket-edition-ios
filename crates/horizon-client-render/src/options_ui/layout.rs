@@ -1001,7 +1001,7 @@ impl OptionsUi {
                     Page::Skin if self.viewing_wardrobe_capes() => {
                         Some(("starling.wardrobe.open_folder", Act::OpenWardrobeFolder))
                     }
-                    Page::Skin if self.skin_page => Some(("Open Skin Folder", Act::OpenSkinFolder)),
+                    Page::Skin if self.skin_page => Some(("打开皮肤文件夹", Act::OpenSkinFolder)),
                     _ => None,
                 };
                 let wardrobe_pending = wardrobe.is_some() && self.wardrobe_sync_pending();

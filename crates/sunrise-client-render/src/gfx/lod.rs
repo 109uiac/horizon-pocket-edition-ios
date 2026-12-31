@@ -151,6 +151,19 @@ pub(super) fn fade_out_code(since: Instant, level: u8, now: Instant) -> u32 {
     1 + u32::from(level) * 129 + 64 + ((faded * 64.0) as u32 + 1).min(64)
 }
 
+/// Whether a tile lies wholly at or past `reach` blocks from the camera, going by the nearest
+/// point of its footprint on the ground (the tile's corner is `origin` from the camera, its sides
+/// `size` blocks). A shader pack's fog takes everything that far out (`far`, the chunk render
+/// distance), so a tile past it is drawn for nothing. Flat distance: the true one is never less.
+pub(super) fn beyond_reach(origin: [f32; 3], size: i32, reach: f32) -> bool {
+    let size = size as f32;
+    // How far the camera (0) is from the span [low, low + size] on one axis.
+    let gap = |low: f32| low.max(-(low + size)).max(0.0);
+    let (x, z) = (gap(origin[0]), gap(origin[2]));
+    // No reach (not known) keeps every tile.
+    reach > 0.0 && x * x + z * z >= reach * reach
+}
+
 #[derive(Clone, Copy)]
 pub(in crate::gfx) struct Bounds {
     min: Vec3,

@@ -45,7 +45,7 @@ fn remove_marker(marker: &Path) {
 
 /// One start's early title: whether it may draw, and the marker it keeps while it does.
 #[derive(Debug, Default)]
-pub(super) struct EarlyTitle {
+pub struct EarlyTitle {
     /// Where the marker goes. None where the title is not drawn early (not iOS): nothing is
     /// read or written there.
     marker: Option<PathBuf>,

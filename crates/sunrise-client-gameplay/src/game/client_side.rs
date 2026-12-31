@@ -724,7 +724,7 @@ pub(in crate::game) mod render_tick;
 pub(in crate::game) mod repro;
 #[cfg(feature = "client")]
 #[path = "runtime/early_title.rs"]
-pub(in crate::game) mod early_title;
+pub mod early_title;
 #[cfg(feature = "client")]
 #[path = "runtime/resource_loader.rs"]
 pub mod resource_loader;

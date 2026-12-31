@@ -36,11 +36,25 @@ pub const NOT_BUILT_TIP: &str = "starling.mods.native.not_built_tip";
 /// Android: the game with native mods as the Mods page says it (game/native_builds.rs): the APK's
 /// own or a build with some mods compiled in, then what the player can do about it.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct NativeGame {
+pub struct NativeGame parts: vec![], {
     /// Lines of text, each with whether it is a warning (red).
     pub lines: Vec<(String, bool)>,
+    /// Starling: titled parts over the lines (`NativePart`).
+    pub parts: Vec<NativePart>,
     pub buttons: Vec<(String, NativeGameAct)>,
     /// The native mods (ids) the next start plays, when those are the ones chosen: a mod chosen
     /// and not in this game then says "Next start", not that it needs a Compile.
     pub next: Vec<String>,
+}
+
+/// Starling: one part of the Mods page's top (`NativeGame::parts`). A page of plain lines
+/// reads as one long text; a title over each thing it says tells a player where they are.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum NativePart {
+    /// A section's title.
+    Title(String),
+    /// A sentence or two, wrapped to the page.
+    Text(String),
+    /// The same, in red: something that needs doing or went wrong.
+    Warning(String),
 }

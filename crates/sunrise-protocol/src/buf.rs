@@ -1257,3 +1257,40 @@ mod tests {
         assert!(entity_packet(large).try_encode().is_ok());
     }
 }
+
+/// The writing half of [`Reader`]: the same length-prefixed shapes `Reader` reads
+/// (a VarInt count, then the bytes), for payloads built in memory.
+#[derive(Default)]
+pub struct Writer {
+    pub data: Vec<u8>,
+}
+
+impl Writer {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn varint(&mut self, mut value: u32) {
+        loop {
+            let mut byte = (value & 0x7F) as u8;
+            value >>= 7;
+            if value != 0 {
+                byte |= 0x80;
+            }
+            self.data.push(byte);
+            if value == 0 {
+                break;
+            }
+        }
+    }
+
+    pub fn string(&mut self, text: &str) {
+        self.varint(text.len() as u32);
+        self.data.extend_from_slice(text.as_bytes());
+    }
+
+    pub fn byte_array(&mut self, bytes: &[u8]) {
+        self.varint(bytes.len() as u32);
+        self.data.extend_from_slice(bytes);
+    }
+}

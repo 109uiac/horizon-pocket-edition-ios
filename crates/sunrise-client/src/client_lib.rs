@@ -18,6 +18,12 @@ pub mod diagnostics;
 #[cfg(target_os = "android")]
 #[allow(unsafe_code)]
 pub mod ha_launcher;
+#[cfg(target_os = "ios")]
+#[path = "client_lib_ios.rs"]
+pub mod ios;
+#[cfg(target_os = "ios")]
+#[path = "client_lib_ha_launcher.rs"]
+pub mod ha_launcher;
 pub mod performance;
 #[cfg(test)]
 #[global_allocator]

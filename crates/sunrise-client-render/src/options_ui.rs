@@ -2152,9 +2152,12 @@ pub struct MusicGroup {
     pub tracks: Vec<MusicTrack>,
 }
 pub struct OptionsUi {
+            mods_note: None,
     frame_draw: Option<draw::FrameDraw>,
     active_pointer: Option<input_resolver::ActivePointerTarget>,
     pub stack: Vec<Page>,
+    /// Starling: a note under the Mods page's top (set by the native settings).
+    pub mods_note: Option<String>,
     scroll: f32,
     pub(crate) dragging: Option<Opt>,
     /// Shift is held during the click (it resets a shader pack option to its default).
@@ -2311,6 +2314,7 @@ pub struct OptionsUi {
 }
 
 impl Default for OptionsUi {
+            mods_note: None,
     fn default() -> Self {
         let mut search = ui::EditBox::new(0.0, 0.0, 200.0, 15.0);
         search.max_length = 32;
@@ -2321,6 +2325,7 @@ impl Default for OptionsUi {
         custom_send.focused = false;
         Self {
             frame_draw: None,
+            mods_note: None,
             active_pointer: None,
             stack: vec![Page::Main],
             scroll: 0.0,
@@ -2753,6 +2758,7 @@ fn pairs(opts: &[Opt]) -> Vec<Row> {
         .collect()
 }
 impl OptionsUi {
+            mods_note: None,
     /// No widget keeps the highlight a click gave it; a focus the keyboard
     /// moved stays.
     pub fn clear_click_focus(&mut self) {
@@ -4639,7 +4645,7 @@ impl OptionsUi {
                                 s.shader_options = None;
                                 events.push(Event::OpenShaderOptions);
                             }
-                            if *p == Page::Mods || *p == Page::NativeGame {
+                            if *p == Page::Mods || *p == Page::NativeGame parts: vec![], {
                                 events.push(Event::ListMods);
                             }
                             if *p == Page::Music {
@@ -6130,7 +6136,7 @@ impl OptionsUi {
                                 s.shader_options = None;
                                 events.push(Event::OpenShaderOptions);
                             }
-                            if p == Page::Mods || p == Page::NativeGame {
+                            if p == Page::Mods || p == Page::NativeGame parts: vec![], {
                                 events.push(Event::ListMods);
                             }
                             if p == Page::Music {
@@ -6992,6 +6998,7 @@ mod tests {
         let atlas = atlas();
         let mut settings = Settings::default();
         let mut ui = OptionsUi {
+            mods_note: None,
             resource_error: Some("broken pack".into()),
             ..Default::default()
         };
@@ -8100,6 +8107,7 @@ mod tests {
             }),
         });
         let mut ui = OptionsUi {
+            mods_note: None,
             key_picker: true,
             ..OptionsUi::default()
         };
@@ -8172,6 +8180,7 @@ mod tests {
         let atlas = atlas();
         let mut settings = Settings::default();
         let mut ui = OptionsUi {
+            mods_note: None,
             key_picker: false,
             ..OptionsUi::default()
         };
@@ -9662,6 +9671,7 @@ mod tests {
         let atlas = atlas();
         let mut s = Settings::default();
         let mut ui = OptionsUi {
+            mods_note: None,
             languages: languages(),
             ..Default::default()
         };
@@ -9715,6 +9725,7 @@ mod tests {
         let code = {
             let s = Settings::default();
             let mut ui = OptionsUi {
+            mods_note: None,
                 languages: rows.clone(),
                 ..Default::default()
             };
@@ -9733,6 +9744,7 @@ mod tests {
             let mut s = Settings::default();
             assert_ne!(s.language, code, "the row starts unchosen");
             let mut ui = OptionsUi {
+            mods_note: None,
                 languages: rows.clone(),
                 ..Default::default()
             };
@@ -9803,6 +9815,7 @@ mod tests {
         let size = (480.0, 120.0);
         for page in [Page::KeyBinds, Page::Chat, Page::Sound, Page::Language] {
             let mut ui = OptionsUi {
+            mods_note: None,
                 languages: languages(),
                 ..Default::default()
             };
@@ -10088,6 +10101,7 @@ mod tests {
         for page in [Page::KeyBinds, Page::Language, Page::Chat] {
             let mut s = Settings::default();
             let mut ui = OptionsUi {
+            mods_note: None,
                 languages: languages(),
                 ..Default::default()
             };
@@ -10283,6 +10297,7 @@ mod tests {
             ..Default::default()
         };
         let mut ui = OptionsUi {
+            mods_note: None,
             languages: languages(),
             ..Default::default()
         };
@@ -10326,6 +10341,7 @@ mod tests {
         .unwrap();
         let s = Settings::default();
         let mut ui = OptionsUi {
+            mods_note: None,
             languages: vec![LanguageInfo {
                 code: "xx".into(),
                 name: "\u{5b57}".into(),
@@ -10349,6 +10365,7 @@ mod tests {
         let atlas = atlas();
         let s = Settings::default();
         let mut ui = OptionsUi {
+            mods_note: None,
             languages: languages(),
             ..Default::default()
         };
@@ -11167,6 +11184,7 @@ mod tests {
         let size = (960.0, 540.0);
         let mut s = Settings::default();
         let mut ui = OptionsUi {
+            mods_note: None,
             music_groups: vec![MusicGroup {
                 label: "sunrise.pages.music.overworld".into(),
                 tracks: vec![

@@ -56,6 +56,16 @@ pub enum NativeGameAct {
     PlayWithout,
     /// Another build server.
     BuildServer,
+    /// iOS (game/starling/native_builds_ios.rs): the finished .ipa in the share sheet
+    /// (SideStore, AltStore, LiveContainer...).
+    #[cfg(target_os = "ios")]
+    Install,
+    /// iOS: the finished .ipa saved where the player picks in Files.
+    #[cfg(target_os = "ios")]
+    SaveIpa,
+    /// iOS: a finished build that was put away with Dismiss, shown again.
+    #[cfg(target_os = "ios")]
+    Restore,
 }
 
 /// What the Mods screen shows of a mod besides its row: the manifest's descriptive fields and
@@ -473,6 +483,30 @@ impl ModList {
             .iter()
             .filter(|row| !self.info.get(&row.id).is_some_and(|info| info.builtin))
             .count()
+    }
+
+    /// Turn the installed mod `id` on (nothing when it isn't installed).
+    pub fn turn_on(&mut self, id: &str) {
+        let Some(m) = self.installed.iter().find(|m| m.id == id && !m.dev) else {
+            return;
+        };
+        if m.native.is_some() {
+            let other = match m.id.as_str() {
+                "punchy" => Some("ans_beyond"),
+                "ans_beyond" => Some("punchy"),
+                _ => None,
+            };
+            if let Some(other) = other.filter(|id| {
+                self.installed
+                    .iter()
+                    .any(|r| r.native.is_some() && !r.dev && r.id == *id)
+            }) {
+                self.enabled.remove(other);
+                self.disabled.insert(other.into());
+            }
+        }
+        self.disabled.remove(&m.id);
+        self.enabled.insert(m.id.clone());
     }
 
     pub fn is_on(&self, i: usize) -> bool {

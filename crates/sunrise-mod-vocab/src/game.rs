@@ -71,6 +71,17 @@ pub struct Clock {
     /// it modulo 24000 for the hour; `/time set` can make it negative.
     pub day_time: i64,
 }
+/// The camera shake native mods ask for (`camera_shake`): turns in
+/// degrees, and an offset in blocks along the camera's right, up and back.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+// exhaustive: the game builds it with a literal; mods only read it
+#[derive(sunrise_mod_api_macros::Wire)]
+pub struct Shake {
+    pub pitch: f32,
+    pub yaw: f32,
+    pub roll: f32,
+    pub offset: [f32; 3],
+}
 /// The client's tick rate state (`ClientLevel.tickRateManager()`), as the server last
 /// synchronised it (`ClientboundTickingStatePacket`, `ClientboundTickingStepPacket`).
 #[derive(Clone, Copy, Debug, PartialEq)]

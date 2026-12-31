@@ -12,8 +12,10 @@ extern crate sunrise_gameplay_common;
 extern crate sunrise_client_lib as sunrise_client;
 pub(crate) use sunrise_client::world_geometry;
 // Starling: the app around the game (sunrise-client-lib), by the names Starling's game code used.
-#[cfg(any(target_os = "android", target_os = "ios"))]
+#[cfg(target_os = "android")]
 pub(crate) use sunrise_client::{android, ha_launcher};
+#[cfg(target_os = "ios")]
+pub(crate) use sunrise_client::{ha_launcher, ios};
 pub(crate) use sunrise_client::{diagnostics, performance};
 #[cfg(feature = "client")]
 pub use sunrise_theme as theme;

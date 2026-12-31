@@ -17,6 +17,10 @@ mod generated_host {
 /// Result of accessing or decoding an attachment.
 pub type AttachmentResult<T> = std::result::Result<T, AttachmentError>;
 
+/// Checked config/data file paths (`content::config_files`): the `ConfigPath::root()` and
+/// checked constructors are the doors; mods name the type itself.
+pub use crate::content::config_files::ConfigPath;
+
 mod generated {
     include!(concat!(env!("OUT_DIR"), "/mod_api_generated.rs"));
 }

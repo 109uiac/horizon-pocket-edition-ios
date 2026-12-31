@@ -62,6 +62,7 @@ mod sound_order;
 pub mod track;
 pub mod view_transition;
 pub mod viewed_levels;
+pub mod voice;
 pub mod waypoints;
 mod weather;
 

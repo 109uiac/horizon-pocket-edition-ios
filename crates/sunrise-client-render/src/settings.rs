@@ -34,6 +34,8 @@ pub fn source_volume(i: usize) -> f32 {
 pub struct Settings {
     pub touch: crate::android_controls::Settings,
     pub keypad: crate::keypad::Settings,
+    /// Raised (`raised.json`, the mod's own file): where the HUD's layers stand.
+    pub raised: crate::raised::Config,
     /// Degrees, 30..=110 (options.txt stores (fov - 70) / 40).
     pub fov: f32,
     /// Chunks, 2..=32.
@@ -155,6 +157,7 @@ impl Default for Settings {
         Self {
             touch: crate::android_controls::Settings::load(),
             keypad: Default::default(),
+            raised: Default::default(),
             fov: 70.0,
             render_distance: 12,
             simulation_distance: 12,
@@ -341,6 +344,7 @@ impl Settings {
             .map(crate::gamepad::PadSettings::load)
             .unwrap_or_default();
         let keypad = crate::keypad::Settings::load(&path.with_file_name("sunrise-keypad.json"));
+        let raised = crate::raised::Config::load(&path.with_file_name(crate::raised::FILE));
         let settings = match fs::read(path) {
             Ok(bytes) => {
                 let text = String::from_utf8_lossy(&bytes);
@@ -348,6 +352,7 @@ impl Settings {
                     sunrise,
                     controller,
                     keypad,
+                    raised,
                     extras,
                     mods,
                     ..Self::parse(&text)
@@ -357,6 +362,7 @@ impl Settings {
                 sunrise,
                 controller,
                 keypad,
+                raised,
                 extras,
                 mods,
                 ..Self::default()

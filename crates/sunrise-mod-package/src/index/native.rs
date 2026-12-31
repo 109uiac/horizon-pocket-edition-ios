@@ -13,6 +13,8 @@ pub fn holds(path: &Path) -> bool {
 }
 
 /// A flat native mod and its checked, archive-relative files.
+pub mod legacy;
+
 pub struct Bundle {
     pub manifest: crate::Manifest,
     pub files: BTreeMap<String, Vec<u8>>,
@@ -93,6 +95,26 @@ impl Bundle {
     }
 
     /// Registry facts from the one package manifest, never Cargo metadata.
+    /// The package without the content only the game reads (`assets/`, `data/`), so a mod's
+    /// assets don't count against the request's size. The same files always make the same
+    /// bytes, which is how the service knows it built them before.
+    pub fn for_build(&self) -> Result<Vec<u8>, String> {
+        use std::io::Write as _;
+        let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        let options = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Deflated)
+            .last_modified_time(zip::DateTime::default());
+        for (name, bytes) in &self.files {
+            if name.starts_with("assets/") || name.starts_with("data/") {
+                continue;
+            }
+            zip.start_file(name.as_str(), options)
+                .map_err(|e| e.to_string())?;
+            zip.write_all(bytes).map_err(|e| e.to_string())?;
+        }
+        Ok(zip.finish().map_err(|e| e.to_string())?.into_inner())
+    }
+
     pub fn facts(&self) -> Facts {
         let native = self.manifest.native.as_ref().expect("native bundle");
         Facts {
@@ -108,6 +130,54 @@ impl Bundle {
             sunrise_pin: Some(native.sunrise.clone()),
             dependencies: super::manifest_dependencies(&self.manifest),
             ..Facts::default()
+        }
+    }
+}
+
+
+/// Starling: a native mod in either format a phone holds: the flat package ([`Bundle`]), or
+/// the bundle the registry's index publishes as `.hnmod` and the build service compiles
+/// ([`legacy::Bundle`]), as 0.8.0 read them.
+pub enum Any {
+    Flat(Bundle),
+    Legacy(legacy::Bundle),
+}
+
+impl Any {
+    pub fn read(path: &Path) -> Result<Self, String> {
+        if legacy::holds(path) {
+            legacy::Bundle::read(path).map(Any::Legacy)
+        } else {
+            Bundle::read(path).map(Any::Flat)
+        }
+    }
+
+    pub fn id(&self) -> &str {
+        match self {
+            Any::Flat(b) => &b.manifest.id,
+            Any::Legacy(b) => &b.manifest.id,
+        }
+    }
+
+    pub fn version(&self) -> &str {
+        match self {
+            Any::Flat(b) => &b.manifest.version,
+            Any::Legacy(b) => &b.manifest.version,
+        }
+    }
+
+    pub fn facts(&self) -> Facts {
+        match self {
+            Any::Flat(b) => b.facts(),
+            Any::Legacy(b) => b.manifest.facts(),
+        }
+    }
+
+    /// What Starling's build service is sent for it.
+    pub fn for_build(&self) -> Result<Vec<u8>, String> {
+        match self {
+            Any::Flat(b) => b.for_build(),
+            Any::Legacy(b) => b.for_build(),
         }
     }
 }

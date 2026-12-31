@@ -383,6 +383,30 @@ impl Default for TouchControls {
 }
 
 impl TouchControls {
+    /// Starling: the rectangles (x, y, width, height as fractions of the surface) of the
+    /// buttons shown in the control scheme in use that the hotbar keeps clear of.
+    fn hotbar_obstacles(&self, obstacles: &mut Vec<[f32; 4]>) {
+        let aspect = self.aspect();
+        let factory = self.inventory_is_factory() && self.visible(Control::Inventory);
+        let swap = factory && self.visible(Control::Offhand);
+        for c in Control::ALL {
+            let beside = c == Control::Inventory || (c == Control::Offhand && swap);
+            // A joystick that appears under the thumb has no place of its own to keep clear.
+            let roaming = c == Control::Move && self.dynamic_joystick();
+            if self.visible(c) && !(factory && beside) && !roaming {
+                obstacles.push(self.placement(c).rect(aspect));
+            }
+        }
+        for index in 0..self.settings.custom_buttons.len() {
+            // An invisible button (0% opacity) is no obstacle: the hotbar does not give way to it.
+            let p = self.custom_placement(index);
+            if self.custom_visible_for_state(index, false) && p.opacity > 0.0 {
+                obstacles.push(p.rect(aspect));
+            }
+        }
+    }
+
+
     /// Flight uses hold-to-descend, even with a saved toggleable layout.
     pub fn set_vertical_movement(&mut self, flying: bool) {
         if flying && !self.vertical_movement {

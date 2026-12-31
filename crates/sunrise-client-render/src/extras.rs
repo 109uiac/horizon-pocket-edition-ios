@@ -84,6 +84,12 @@ pub struct Extras {
     pub chat_indicator: bool,
     /// Local equivalents selected from the mobile launcher, off by default.
     pub local_tools: u32,
+    /// Optional Diamond Mouse Tweaks adapter: one flag per manifest toggle.
+    pub diamond_mouse: Option<u8>,
+    /// The creative screen as Java's, without the inventory and crafting grid beside it
+    /// (`javaCreativeInventory`). Saved by what turns Bedrock Inventory off, so a file from
+    /// before it has it on.
+    pub java_creative_inventory: bool,
     /// No AI: every AI feature hidden and off (`sunrise_core::no_ai`; the launcher writes it too).
     pub no_ai: bool,
     /// Agents may control the game the player starts: it opens its control socket for
@@ -127,6 +133,8 @@ impl Default for Extras {
             chat_animation: false,
             chat_indicator: true,
             local_tools: 0,
+            diamond_mouse: None,
+            java_creative_inventory: false,
             no_ai: false,
             agent_control: false,
             repro_keys: false,
@@ -208,6 +216,8 @@ impl Extras {
                 "chatAnimation" => e.chat_animation = flag(e.chat_animation),
                 "chatIndicator" => e.chat_indicator = flag(e.chat_indicator),
                 "iosLocalTools" => e.local_tools = value.parse().unwrap_or_default(),
+                "diamondMouse" => e.diamond_mouse = value.parse().ok(),
+                "javaCreativeInventory" => e.java_creative_inventory = flag(e.java_creative_inventory),
                 sunrise_core::no_ai::KEY => e.no_ai = flag(e.no_ai),
                 "agentControl" => e.agent_control = flag(e.agent_control),
                 "reproKeys" => e.repro_keys = flag(e.repro_keys),
@@ -261,6 +271,10 @@ impl Extras {
         if self.local_tools != 0 {
             push("iosLocalTools", &self.local_tools);
         }
+        if let Some(bits) = self.diamond_mouse {
+            push("diamondMouse", &bits);
+        }
+        push("javaCreativeInventory", &bool_text(self.java_creative_inventory));
         push(sunrise_core::no_ai::KEY, &bool_text(self.no_ai));
         push("agentControl", &bool_text(self.agent_control));
         push("reproKeys", &bool_text(self.repro_keys));

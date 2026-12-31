@@ -726,7 +726,7 @@ impl crate::game::ClientGame<'_> {
         if let Some(renderer) = &mut self.client.renderer.0 {
             renderer.release_surface();
         }
-        let staged_renderer = match self
+        let staged_renderer = self
             .client
             .window
             .0
@@ -760,8 +760,7 @@ impl crate::game::ClientGame<'_> {
                     Ok(Box::new(renderer))
                 })
             })
-            .transpose()
-        };
+            .transpose();
         #[cfg(target_os = "ios")]
         patrix_stage(if staged_renderer.is_ok() {
             "RENDERER_OK"

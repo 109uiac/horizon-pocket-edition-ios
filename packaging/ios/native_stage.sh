@@ -37,7 +37,7 @@ fi
 commit=$(git -C "$source" rev-parse HEAD)
 # horizon-mod-host's build script names the game build by `git rev-parse HEAD` unless this says
 # it (as native_build.sh): the same for the build that follows, which ios.yml exports too.
-export HORIZON_GAME_BUILD_ID=$commit
+export SUNRISE_GAME_BUILD_ID=$commit
 work=$(cd "$(mktemp -d)" && pwd -P)
 trap 'rm -rf "$work"' EXIT
 
@@ -48,35 +48,28 @@ find "$work/source" -type l -delete
 echo "$commit" > "$work/source/.horizon-revision"
 
 # One identity for the game module, as native_build.sh: while horizon-mixins plans,
-# horizon-android's library (the game module under a second name) is an empty file, and lib.rs
-# loses the conditional attribute that keeps horizon-mixins from looking under it. On iOS that
-# attribute also forbids unsafe code in the game crate, which a mod's own code may use.
-python3 - "$work/source" <<'EOF'
-import pathlib, sys
-root = pathlib.Path(sys.argv[1])
-manifest = root / "crates/horizon-android/Cargo.toml"
-line = 'path = "../horizon-client/src/android_lib.rs"'
-text = manifest.read_text(encoding="utf-8")
-if text.count(line + "\n") != 1:
-    sys.exit(f"native_stage: {manifest} no longer has: {line}")
-manifest.write_text(text.replace(line + "\n", 'path = "plan-stub.rs"\n'), encoding="utf-8")
-(root / "crates/horizon-android/plan-stub.rs").write_text("", encoding="utf-8")
-lib = root / "crates/horizon-client/src/lib.rs"
-attr = '#![cfg_attr(not(target_os = "android"), forbid(unsafe_code))]'
-lines = lib.read_text(encoding="utf-8").split("\n")
-if lines.count(attr) != 1:
-    sys.exit(f"native_stage: {lib} no longer has: {attr}")
-lines.remove(attr)
-lib.write_text("\n".join(lines), encoding="utf-8")
-EOF
+# sunrise-android's library (the game module under a second name) is an empty file, and the
+# game crates lose the forbid(unsafe_code) that would refuse a mod's own unsafe code.
+manifest=crates/sunrise-android/Cargo.toml
+lib_line='path = "../sunrise-client/src/android_lib.rs"'
+grep -qxF "$lib_line" "$work/source/$manifest" || fail "$manifest no longer has: $lib_line"
+sed -i "s|^path = \"../sunrise-client/src/android_lib.rs\"\$|path = \"plan-stub.rs\"|" \
+  "$work/source/$manifest"
+: > "$work/source/crates/sunrise-android/plan-stub.rs"
+for lib in crates/sunrise-client/src/lib.rs crates/sunrise-client-gameplay/src/lib.rs; do
+  grep -qxF '#![forbid(unsafe_code)]' "$work/source/$lib" \
+    || fail "$lib no longer has: #![forbid(unsafe_code)]"
+  grep -vxF '#![forbid(unsafe_code)]' "$work/source/$lib" > "$work/lib.rs"
+  cp "$work/lib.rs" "$work/source/$lib"
+done
 
 # As native_build.sh, in its order. Horizon declares the game's modules in files its build script
 # writes (`include!` of OUT_DIR), which horizon-mixins cannot follow: they are written out as plain
-# module lines in this copy first (horizon-materialize, crates/horizon-mod-api-gen), before the
+# module lines in this copy first (sunrise-materialize, crates/sunrise-mod-api-gen), before the
 # mods are adapted: native_mod_adapt.py finds where things went in the module tree it leaves.
 cargo fetch --locked --manifest-path "$work/source/Cargo.toml" > /dev/null
 CARGO_TARGET_DIR=$cache/materialize-target cargo run --quiet --locked --offline \
-  --manifest-path "$work/source/Cargo.toml" -p horizon-mod-api-gen --bin horizon-materialize \
+  --manifest-path "$work/source/Cargo.toml" -p sunrise-mod-api-gen --bin sunrise-materialize \
   -- "$work/source"
 # What horizon-mixins refuses in the fork's source, made readable in this copy: modules named
 # through a parent folder move next to their module, and the prebuilt game's `#[replaceable]`
@@ -95,7 +88,7 @@ fi
 
 # The old world_primitives hook has been replaced by typed world geometry.
 if [ -d "$bundles/shooting_star" ]; then
-  python3 - "$work/source/crates/horizon-client/src/game/modding/native_custom_geometry.rs" <<'PY'
+  python3 - "$work/source/crates/sunrise-client-gameplay/src/game/modding/native_custom_geometry.rs" <<'PY'
 from pathlib import Path
 import sys
 path = Path(sys.argv[1])
@@ -158,7 +151,7 @@ cat "$work/mixins.log"
 
 # Catalog bundles inject their own copy of the Physics flag animation.
 # Normalize only those expressions, without changing the downloaded archive.
-python3 - "$work/stage/crates/horizon-client-render/src/lib.rs" <<'PYFIX'
+python3 - "$work/stage/crates/sunrise-client-render/src/lib.rs" <<'PYFIX'
 from pathlib import Path
 import sys
 path = Path(sys.argv[1])
@@ -171,7 +164,7 @@ path.write_text(text)
 
 # The Physics catalog archive is immutable. Apply compatibility changes only
 # to its generated helpers, not to player data or the distributed archive.
-client = path.parents[2] / 'horizon-client/src'
+client = path.parents[2] / 'sunrise-client/src'
 for file in (client / 'client_lib.rs', client / 'mobs/render.rs'):
     if not file.exists():
         continue
@@ -193,8 +186,8 @@ for file in (client / 'client_lib.rs', client / 'mobs/render.rs'):
 PYFIX
 
 # horizon-android builds android_lib.rs again: the workspace is whole for Cargo.
-git -C "$source" show "HEAD:crates/horizon-android/Cargo.toml" > "$work/stage/crates/horizon-android/Cargo.toml"
-rm -f "$work/stage/crates/horizon-android/plan-stub.rs"
+git -C "$source" show "HEAD:crates/sunrise-android/Cargo.toml" > "$work/stage/crates/sunrise-android/Cargo.toml"
+rm -f "$work/stage/crates/sunrise-android/plan-stub.rs"
 # horizon-mixins' own note of what it hooked is no part of the source (native_build.sh leaves it
 # out of its build folder too).
 rm -f "$work/stage/native-hooks.json"

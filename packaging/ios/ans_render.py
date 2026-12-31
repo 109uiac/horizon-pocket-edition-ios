@@ -29,5 +29,5 @@ def adapt(text):
 
 
 if __name__ == '__main__':
-    path = Path(sys.argv[1]) / 'crates/horizon-client/src/game/modding/native_mob_draw.rs'
+    path = Path(sys.argv[1]) / 'crates/sunrise-client-gameplay/src/game/modding/native_mob_draw.rs'
     path.write_text(adapt(path.read_text()))

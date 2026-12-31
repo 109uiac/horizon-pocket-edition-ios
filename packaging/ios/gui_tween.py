@@ -26,7 +26,7 @@ def adapt(game, hooks):
                                 }''')
     # The layer's draw grew a match (Raised lifts the layer first): the tween still
     # takes the vertices between the draw starting and it ending.
-    anchor = '        let drawn = (!canceled).then(|| match horizon_client::raised::layer_of(layer) {'
+    anchor = '        let drawn = (!canceled).then(|| match sunrise_client_render::raised::layer_of(layer) {'
     hooks = replace(hooks, anchor, '        let first = batch.vertices.len();\n' + anchor)
     anchor = '        });\n        self.native_gui_layer_post(layer, batch);'
     hooks = replace(hooks, anchor, '''        });
@@ -38,7 +38,7 @@ def adapt(game, hooks):
 
 
 if __name__ == '__main__':
-    src = Path(sys.argv[1]) / 'crates/horizon-client/src'
+    src = Path(sys.argv[1]) / 'crates/sunrise-client-gameplay/src'
     paths = [src / 'game.rs', src / 'game/native_hooks/shared.rs']
     for path, text in zip(paths, adapt(*(p.read_text() for p in paths)), strict=True):
         path.write_text(text)

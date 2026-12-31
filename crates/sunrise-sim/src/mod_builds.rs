@@ -1239,10 +1239,15 @@ mod tests {
                 .map(|b| format!("{b:02x}"))
                 .collect();
             assert_eq!(digest, file.sha256, "{}", p.id);
-            let bundle = sunrise_mod_package::index::native::legacy::Bundle::read(&path)
+            let bundle = sunrise_mod_package::index::native::Bundle::read(&path)
                 .unwrap_or_else(|e| panic!("{}: {e}", p.id));
             assert_eq!(bundle.manifest.id, p.id);
-            assert_eq!(bundle.manifest.version, p.versions[0].version);
+            assert_eq!(
+                bundle.manifest.version,
+                sunrise_mod_package::manifest::parse_version(&p.versions[0].version).unwrap(),
+                "{}",
+                p.id
+            );
             packaged += 1;
         }
         assert!(packaged >= 26, "only {packaged} packaged mods");
@@ -1390,7 +1395,7 @@ mod tests {
         let list = older();
         assert!(!list.is_empty(), "packaging/ios/older-mods.json has no mod");
         for (id, older) in list {
-            assert!(names_a_mod(id, &older.version), "{id}@{}", older.version);
+            assert!(names_a_mod(&id, &older.version), "{id}@{}", older.version);
         }
         // Left out by the owner: never offered. Starling: this fork's owner listed
         // toggle_sprint, eatinganimation and fence_perch again (tools/older_mods_list.py).

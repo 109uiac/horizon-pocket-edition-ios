@@ -96,6 +96,7 @@ pub(crate) mod tests {
             audio: None,
             sound_registry: None,
             suspended: false,
+            early: Default::default(),
         }
     }
     #[test]

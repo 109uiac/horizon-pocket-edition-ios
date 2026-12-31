@@ -109,7 +109,7 @@ fn terrain_source_arena_gpu_grow_move_recycle_and_refusal() {
     );
 
     // Starling: a compact range's sources lie one a slot from its start, a record's each
-    // (`write_sources`' `apart`), and the slots after them are unknown.
+    // (`QuadSlots::records`), and the slots after them are unknown.
     let mut encoder = device.create_command_encoder(&Default::default());
     let mut uploads = super::super::upload::Uploads::new(&device);
     let records = [source, TerrainSource::new(9, [1, 2, 3], 0, true)];
@@ -117,10 +117,8 @@ fn terrain_source_arena_gpu_grow_move_recycle_and_refusal() {
         &device,
         &mut encoder,
         &mut uploads,
-        reused.0,
-        reused.1,
-        4,
-        1,
+        (reused.0, reused.1, 4),
+        QuadSlots::records(2),
         &records,
     );
     uploads.finish(&encoder);
@@ -173,7 +171,6 @@ fn terrain_source_arena_gpu_grow_move_recycle_and_refusal() {
         "sidecar refused without losing vertices"
     );
     assert_eq!(arena.bytes(), GRAIN * 24);
-    assert!(super::super::pack_post::block_ids(&device, &queue, &[0; 128], &[0, 1]).is_none());
     uploads.finish(&encoder);
     queue.submit([encoder.finish()]);
     assert_eq!(

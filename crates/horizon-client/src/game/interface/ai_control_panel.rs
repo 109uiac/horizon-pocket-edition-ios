@@ -81,7 +81,14 @@ impl Game<'_> {
                     return true;
                 }
                 _ => {
-                    // While typing in the panel, swallow game keybinds.
+                    // While typing in the panel, swallow game keybinds, but keep the
+                    // character text that some on-screen keyboards put on the key event.
+                    if let Some(text) = event.text.as_deref() {
+                        let chars: String = text.chars().filter(|c| !c.is_control()).collect();
+                        if !chars.is_empty() {
+                            self.ai_panel_type_text(&chars);
+                        }
+                    }
                     return true;
                 }
             }

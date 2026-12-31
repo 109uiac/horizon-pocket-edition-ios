@@ -434,6 +434,7 @@ impl Settings {
         Self {
             touch: crate::android_controls::Settings::load(),
             keypad: Default::default(),
+            raised: Default::default(),
             fov: f.int("fov") as f32,
             render_distance: f.int("renderDistance"),
             simulation_distance: f.int("simulationDistance"),

@@ -96,6 +96,13 @@ test-support = ["sunrise-gameplay-common/test-support", "sunrise-level/test-supp
 client = ["dep:sunrise-theme", "dep:sunrise-optifine", "dep:wgpu", "dep:pollster", "dep:bytemuck", "dep:naga", "dep:ab_glyph", "dep:sunrise-mod-api-macros"]
 default = ["client"]
 
+[target.'cfg(target_os = "ios")'.dependencies]
+# Starling: the iOS game downloads and checks (native builds, community packs,
+# the orbital sound pack): the same crates Android carries.
+toml = "1.1"
+sha2 = "0.10.9"
+ureq = { version = "2", default-features = false, features = ["tls"] }
+
 [target.'cfg(target_os = "android")'.dependencies]
 # Starling: the mods, resource packs and shader packs catalog (game/starling/mod_catalog.rs), the
 # wardrobe's capes (own_skin/wardrobe.rs), and the native builds' and updates' downloads and checks.

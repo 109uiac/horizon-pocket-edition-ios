@@ -1326,9 +1326,14 @@ pub(in crate::game) mod touch_mod_keys;
 #[cfg(all(feature = "client", any(target_os = "android", target_os = "ios")))]
 #[path = "starling/wide_hits.rs"]
 pub(in crate::game) mod wide_hits;
-#[cfg(all(feature = "client", any(target_os = "android", target_os = "ios")))]
+#[cfg(all(feature = "client", target_os = "android"))]
 #[path = "starling/native_builds_ios.rs"]
 pub(in crate::game) mod native_builds_ios;
+#[cfg(all(feature = "client", target_os = "ios"))]
+#[path = "starling/native_builds_ios.rs"]
+pub mod native_builds;
+#[cfg(all(feature = "client", target_os = "ios"))]
+pub(in crate::game) use native_builds as native_builds_ios;
 #[cfg(feature = "client")]
 #[path = "world/world_ops_client.rs"]
 pub(in crate::game) mod world_ops_client;
@@ -2275,7 +2280,7 @@ pub struct ClientState {
     #[cfg(target_os = "android")]
     #[allow(private_interfaces)]
     pub update_offer: update_offer::UpdateOffer,
-    #[cfg(target_os = "android")]
+    #[cfg(any(target_os = "android", target_os = "ios"))]
     #[allow(private_interfaces)]
     pub native_builds: native_builds::NativeBuilds,
     #[cfg(target_os = "android")]
@@ -2914,7 +2919,7 @@ impl ClientState {
             files_offer: Default::default(),
             #[cfg(target_os = "android")]
             update_offer: Default::default(),
-            #[cfg(target_os = "android")]
+            #[cfg(any(target_os = "android", target_os = "ios"))]
             native_builds: Default::default(),
             #[cfg(target_os = "android")]
             catalog: Default::default(),

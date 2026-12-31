@@ -136,7 +136,7 @@ impl crate::game::CommonGame<'_> {
                 watched.get(s as usize).copied().unwrap_or(false)
                     || f.block_entity
                     || stateful.get(s as usize).copied().unwrap_or(false)
-                    || BlockEntity::for_block(&f.name).is_some()
+                    || self.new_block_entity_for_state(BlockStateId(s)).is_some()
             },
         );
         let mut none_entities: FxHashSet<u32> = FxHashSet::default();

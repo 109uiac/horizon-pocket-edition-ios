@@ -654,7 +654,7 @@ impl crate::game::ClientGame<'_> {
                 #[cfg(target_os = "ios")]
                 {
                     if result.is_ok() {
-                        self.settings.save(&Self::options_path());
+                        self.client.settings.save(&Self::options_path());
                     }
                     finish_trace(if result.is_ok() {
                         "RELOAD_OK"

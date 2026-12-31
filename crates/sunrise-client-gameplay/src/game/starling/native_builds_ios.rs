@@ -16,6 +16,7 @@
 //! line about it under the account button until it is installed or dismissed, which opens the
 //! Mods page. One that ended while the app was closed is caught up with at the next start.
 use crate::game::ClientGame;
+use sunrise_gameplay_common::game::Screen;
 use sunrise_client::hud::HudBatch;
 use sunrise_sim::mod_builds::{self, Pending, State, Stop, mods_label};
 use sunrise_client::mod_list::{NOT_BUILT, NativeGame, NativeGameAct, NativePage, NativePart};
@@ -1177,10 +1178,10 @@ impl ClientGame<'_> {
     }
 
     /// The badge opens the Mods page, whose top has the build.
-    pub(super) fn press_build_badge(&mut self) {
+    pub(super) fn press_build_badge(&mut self, lp: &mut crate::game::ClientTurn) {
         self.client.audio.play_button_click();
         shared(&self.client.native_builds).nudge = true;
-        self.open_options_at(true, Page::Mods);
+        self.open_options_at(lp, true, Page::Mods);
     }
 
     /// Every frame: the build asked for before the app last closed is followed again, and the

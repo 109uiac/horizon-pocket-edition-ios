@@ -474,9 +474,9 @@ impl crate::game::ClientGame<'_> {
             Vec::new()
         };
         #[cfg(target_os = "ios")]
-        let (left, right) = if self.debug
-            && self.screen == Screen::Playing
-            && self.settings.extras.local_tools & sunrise_client::extras::local::SMART_F3 != 0
+        let (left, right) = if self.client.debug
+            && self.client.screen == Screen::Playing
+            && self.client.settings.extras.local_tools & sunrise_client::extras::local::SMART_F3 != 0
         {
             // Compact only on explicit opt-in. Preserve selected entries and charts.
             let (mut left, mut right) = d.columns(&[]);

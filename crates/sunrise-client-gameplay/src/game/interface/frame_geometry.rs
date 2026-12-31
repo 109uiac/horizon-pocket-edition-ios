@@ -328,7 +328,9 @@ impl crate::game::ClientGame<'_> {
             let native_pose =
                 render.translation != [0.; 3] || render.rotation != [0.; 3] || render.scale != 1.;
             #[cfg(target_os = "ios")]
-            let tools = self.settings.extras.local_tools;
+            let tools = self.client.settings.extras.local_tools;
+            #[cfg(target_os = "ios")]
+            let legacy_block = false;
             #[cfg(target_os = "ios")]
             let sway = crate::ha_launcher::HAND_MOTION.load(std::sync::atomic::Ordering::Relaxed)
                 || tools & sunrise_client::extras::local::LIVELY != 0;
@@ -343,13 +345,13 @@ impl crate::game::ClientGame<'_> {
                     .as_ref()
                     .is_none_or(|stack| maps::map_id(stack).is_none())
             {
-                let left = self.settings.main_hand_left != (hand == Hand::Off);
+                let left = self.client.settings.main_hand_left != (hand == Hand::Off);
                 {
                     let authored = sunrise_client::mobs::punchy_motion::swing(
                         attack,
                         left,
                         item.is_some(),
-                        self.mining.is_some() && hand == Hand::Main,
+                        self.client.mining_crack.is_some() && hand == Hand::Main,
                     );
                     (render.translation, render.rotation) = hand_arc(
                         if authored.is_some() { 0. } else { attack },

@@ -18,6 +18,7 @@
 //! as the Mods list's), so no mod is left without one.
 use crate::game::ClientGame;
 use sunrise_client::mod_list::{NativeSetting, NativeSettingValue};
+use sunrise_gameplay_common::game::native_hooks::base::BaseGameExt1 as _;
 use std::path::{Path, PathBuf};
 
 /// The keys of the settings this file adds, so that a change on the page comes back here.
@@ -616,6 +617,8 @@ fn setting_of(file: &str, entry: &Entry) -> Option<NativeSetting> {
         None => return None,
     };
     Some(NativeSetting {
+        category: None,
+        visible_when: None,
         key: format!("{CFG}{file}\u{1f}{}", entry.path.join("\u{1e}")),
         label,
         tooltip: entry.hint.comment.clone(),
@@ -783,6 +786,8 @@ impl ClientGame<'_> {
                 settings.insert(
                     0,
                     NativeSetting {
+                        category: None,
+                        visible_when: None,
                         key: format!("{ACTION}install_ans"),
                         label: "Actions & Beyond 1.2.0".into(),
                         tooltip: None,
@@ -807,6 +812,8 @@ impl ClientGame<'_> {
             settings.insert(
                 0,
                 NativeSetting {
+                    category: None,
+                    visible_when: None,
                     key: format!("{ACTION}{action}"),
                     label: (if vi { vn } else { en }).into(),
                     tooltip: Some(
@@ -854,6 +861,8 @@ impl ClientGame<'_> {
             }
             shown += rows.len();
             settings.push(NativeSetting {
+                category: None,
+                visible_when: None,
                 key: HEADER.into(),
                 label: format!(
                     "— {} {file} —",
@@ -873,6 +882,8 @@ impl ClientGame<'_> {
         }
         if settings.iter().all(|s| s.key.starts_with(ACTION)) {
             settings.push(NativeSetting {
+                category: None,
+                visible_when: None,
                 key: ENABLED.into(),
                 label: say("horizon_pe.auto_settings.enabled", "Enabled", "Bật mod"),
                 tooltip: Some(say(ENABLED_TIP.0, ENABLED_TIP.1, ENABLED_TIP.2)),
@@ -902,7 +913,7 @@ impl ClientGame<'_> {
             }
             if shortcuts(&id).iter().any(|item| item.0 == action) {
                 if !self.native_on(&id) {
-                    self.common.ui.options.mods_note = Some(if vietnamese() {
+                    self.client.chat_ui.options.mods_note = Some(if vietnamese() {
                         format!("{id}: Bật mod trước khi sử dụng")
                     } else {
                         format!("{id}: Enable this mod first")
@@ -972,6 +983,7 @@ impl ClientGame<'_> {
         let (id, mut settings) = (row.id.clone(), page.settings.clone());
         self.auto_settings(&id, &mut settings);
         if let Some(page) = self
+            .client
             .settings
             .mods
             .installed
@@ -1086,6 +1098,88 @@ impl ClientGame<'_> {
         .all(|path| src.read(path).is_some_and(|data| !data.is_empty()))
     }
 
+    /// Download a community pack as pocket's `catalog::fetch_community_pack` does:
+    /// check the catalog metadata (a plain file name, a github.com URL, a size, a
+    /// SHA-256), download beside it under a stamp, check the size and digest, then
+    /// hard-link it into `resourcepacks/` next to the other packs. The A&B pack is
+    /// also opened to check it carries the two files the game reads. (Pocket first
+    /// re-packs it with `content_files::animation_resources`; Sunrise has no such
+    /// step, and the entries check stands in for its validate.)
+    fn fetch_ans_community_pack(game: &Path, project: &serde_json::Value) -> Result<String, String> {
+        use sha2::{Digest, Sha256};
+        use std::io::Read as _;
+        let asset = &project["versions"][0]["file"];
+        let name = asset["name"].as_str().ok_or("Missing package name")?;
+        let digest = asset["sha256"].as_str().ok_or("Missing SHA-256")?;
+        let url = asset["url"].as_str().ok_or("Missing URL")?;
+        let size = asset["size"].as_u64().ok_or("Missing package size")?;
+        let plain = !name.is_empty()
+            && name != ".."
+            && !name.contains('/')
+            && !name.contains('\\');
+        if !plain
+            || !url.starts_with("https://github.com/")
+            || size == 0
+            || digest.len() != 64
+            || !digest.bytes().all(|b| b.is_ascii_hexdigit())
+        {
+            return Err("Invalid community package metadata".into());
+        }
+        let dir = game.join("resourcepacks");
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        if dir.is_symlink() {
+            return Err("Refusing a linked folder".into());
+        }
+        let target = dir.join(name);
+        if target.exists() {
+            return Err(format!("{name} already exists"));
+        }
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos();
+        let tmp = dir.join(format!(".community-{stamp}"));
+        std::fs::create_dir(&tmp).map_err(|e| e.to_string())?;
+        let result = (|| {
+            let path = tmp.join(name);
+            let mut resp = ureq::get(url).call().map_err(|e| e.to_string())?;
+            let mut bytes = Vec::with_capacity(size as usize);
+            resp.body_mut()
+                .as_reader()
+                .read_to_end(&mut bytes)
+                .map_err(|e| e.to_string())?;
+            if bytes.len() as u64 != size {
+                return Err(format!("{name}: expected {size} bytes, got {}", bytes.len()));
+            }
+            let mut hasher = Sha256::new();
+            hasher.update(&bytes);
+            let got: String = hasher
+                .finalize()
+                .iter()
+                .map(|b| format!("{b:02x}"))
+                .collect();
+            if got != digest {
+                return Err(format!("{name}: SHA-256 mismatch"));
+            }
+            if project["id"] == "ans_animation_resources" {
+                let mut zip = zip::ZipArchive::new(std::io::Cursor::new(&bytes))
+                    .map_err(|e| e.to_string())?;
+                for key in [
+                    "assets/ans/entity/_settings.json",
+                    "assets/ans/entity/player.json",
+                ] {
+                    zip.by_name(key).map_err(|_| format!("Missing {key}"))?;
+                }
+            }
+            std::fs::write(&path, &bytes).map_err(|e| e.to_string())?;
+            // Commit only verified files, without replacing a concurrent import.
+            std::fs::hard_link(&path, &target).map_err(|e| e.to_string())?;
+            Ok(name.to_owned())
+        })();
+        let _ = std::fs::remove_dir_all(&tmp);
+        result
+    }
+
     fn install_ans(&mut self) {
         if self.client.ans_download.is_some() {
             return;
@@ -1093,10 +1187,9 @@ impl ClientGame<'_> {
         let game = Self::game_dir();
         let (tx, rx) = std::sync::mpsc::channel();
         self.client.ans_download = Some(rx);
-        self.common.ui.options.mods_note = Some("A&B · Downloading 38 MB…".into());
+        self.client.chat_ui.options.mods_note = Some("A&B · Downloading 38 MB…".into());
         std::thread::spawn(move || {
             let result = (|| -> Result<String, String> {
-                use crate::ha_launcher::client::content_files::Kind;
                 let project = sunrise_sim::mod_builds::community_projects()
                     .iter()
                     .find(|p| p["id"] == "ans_animation_resources")
@@ -1115,7 +1208,7 @@ impl ClientGame<'_> {
                     }
                     return Ok(name.into());
                 }
-                crate::ha_launcher::catalog::fetch_community_pack(&game, project, Kind::Packs)
+                Self::fetch_ans_community_pack(&game, project)
             })();
             let _ = tx.send(result);
         });
@@ -1123,18 +1216,21 @@ impl ClientGame<'_> {
 
     pub(in crate::game) fn refresh_ans_page(&mut self) {
         if let Some(i) = self
+            .client
             .settings
             .mods
             .installed
             .iter()
             .position(|m| m.id == "ans_beyond")
         {
-            self.old_native_settings_refresh(i);
+            // Pocket also re-asks an old mod's buttons here (`old_native_settings_refresh`,
+            // native_compat); Sunrise has no such hook yet, so only the config-driven
+            // settings are refreshed.
             self.auto_settings_refresh(i);
         }
     }
 
-    pub(in crate::game) fn poll_ans_download(&mut self) {
+    pub(in crate::game) fn poll_ans_download(&mut self, lp: &mut crate::game::ClientTurn) {
         use std::sync::mpsc::TryRecvError;
         let Some(rx) = &self.client.ans_download else { return };
         let result = match rx.try_recv() {
@@ -1150,11 +1246,11 @@ impl ClientGame<'_> {
                 self.client.settings.resource_packs.push(id);
                 self.client.settings.mods.turn_on("ans_beyond");
                 self.client.settings.save(&Self::options_path());
-                self.common.ui.options.mods_note = Some("A&B · Reloading…".into());
-                self.reload_packs();
+                self.client.chat_ui.options.mods_note = Some("A&B · Reloading…".into());
+                self.reload_packs(lp);
             }
             Err(e) => {
-                self.common.ui.options.mods_note = Some(format!("A&B: {e}"));
+                self.client.chat_ui.options.mods_note = Some(format!("A&B: {e}"));
                 self.refresh_ans_page();
             }
         }

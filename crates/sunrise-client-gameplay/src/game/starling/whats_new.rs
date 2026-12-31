@@ -19,6 +19,7 @@
 //! card's other corner: the card then lists them (`whats_new::new_mods`), and "Back" returns to
 //! the notes.
 use crate::game::ClientGame;
+use sunrise_gameplay_common::game::Screen;
 use sunrise_client::{
     hud::HudBatch,
     text::Text,

@@ -456,6 +456,11 @@ impl crate::game::ClientGame<'_> {
             self.poll_native_builds();
             self.poll_catalog(lp);
         }
+        #[cfg(target_os = "ios")]
+        {
+            self.poll_ans_download(lp);
+            self.poll_native_builds();
+        }
         sunrise_level::spans::time("menu_focus", || self.menu_focus_frame(lp, event_loop));
         self.settle_after_run(lp, event_loop);
         self.pause_if_inactive(lp);

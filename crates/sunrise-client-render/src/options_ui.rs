@@ -2152,7 +2152,6 @@ pub struct MusicGroup {
     pub tracks: Vec<MusicTrack>,
 }
 pub struct OptionsUi {
-            mods_note: None,
     frame_draw: Option<draw::FrameDraw>,
     active_pointer: Option<input_resolver::ActivePointerTarget>,
     pub stack: Vec<Page>,
@@ -2314,7 +2313,6 @@ pub struct OptionsUi {
 }
 
 impl Default for OptionsUi {
-            mods_note: None,
     fn default() -> Self {
         let mut search = ui::EditBox::new(0.0, 0.0, 200.0, 15.0);
         search.max_length = 32;
@@ -2758,7 +2756,6 @@ fn pairs(opts: &[Opt]) -> Vec<Row> {
         .collect()
 }
 impl OptionsUi {
-            mods_note: None,
     /// No widget keeps the highlight a click gave it; a focus the keyboard
     /// moved stays.
     pub fn clear_click_focus(&mut self) {

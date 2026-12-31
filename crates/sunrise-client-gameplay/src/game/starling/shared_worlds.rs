@@ -6,6 +6,7 @@
 //! The window's game holds the session ([`Shared`]); the world's server thread holds the
 //! hosting handle for its checkpoints ([`ClientGame::shared_checkpoint`]) and its freeze.
 use crate::game::ClientGame;
+use sunrise_gameplay_common::game::Screen;
 use sunrise_client::{
     Result,
     hud::HudBatch,

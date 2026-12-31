@@ -249,6 +249,7 @@ impl ClientGame<'_> {
                 let lifted = raised.shift(sunrise_client::raised::HOTBAR)[1] < 0;
                 // Whether a resource pack brought its own square sprite (Auto looks for it).
                 let pack = self
+                    .client
                     .gui
                     .atlas
                     .sprites

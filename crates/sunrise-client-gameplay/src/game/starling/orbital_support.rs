@@ -3,6 +3,7 @@
 //! column state reads, camera shake, backdrop blur, and zero-hitch sound pack installation).
 use crate::game::ClientGame;
 use sunrise_gameplay_common::game::{Dim, Screen};
+use sunrise_gameplay_common::game::native_hooks::base::BaseGameExt1 as _;
 use sunrise_assets::resource_source::{Resource, ResourceSource};
 use sunrise_client::{
     block_edit::Run,
@@ -523,7 +524,9 @@ pub(crate) fn orbital_shift_player(&mut self, delta: [f64; 3]) {
         });
         let held = res?;
         if !held {
-            motion.controlled_simulation_tick_with_sprint_window(keys, sprint_window)?;
+            // MH has no `MotionWorld::controlled_simulation_tick*` (pocket's wrapper
+            // around the sprint tick); the player's own sprint tick is the same phase.
+            motion.player.sprint_input_tick_with_window(keys, sprint_window)?;
         }
         Ok(())
     }
@@ -612,11 +615,10 @@ fn orbital_owner_flying_speed(&mut self, speed: f32) {
     /// demand by Sunrise's `BlockEntities`; nothing to prepare.
     fn ensure_stateful_entity_table(&mut self) {}
 
-    /// Starling TODO(sunrise-sync): whether native mod `id` is on. `ClientGame::native_on`
-    /// before the sync; the mods state is not reachable from here yet, so the
-    /// orbital touch plate answers as if its mod were on.
-    fn native_on(&self, _id: &str) -> bool {
-        true
+    /// Whether native mod `id` is on, as the orbital touch plate asks: the mods
+    /// state's own on/off (`BaseGameExt1::on`), the same answer the Mods page shows.
+    pub(in crate::game) fn native_on(&self, id: &str) -> bool {
+        self.on(id)
     }
 
     /// Clear view offset / warp / hold when the player changes dimensions.

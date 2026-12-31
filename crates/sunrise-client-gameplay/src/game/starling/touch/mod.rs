@@ -196,6 +196,9 @@ pub(super) struct Touch {
     chat_key: Option<(usize, Instant)>,
     /// The finger on the chat bar: its moves and lift are the bar's.
     chat_finger: Option<u64>,
+    /// The finger the iOS AI panel claimed (interface/ai_control_panel.rs): the
+    /// panel owns that gesture until the finger lifts.
+    pub(super) ai_panel_finger: Option<u64>,
     /// Fingers on the extra buttons: (finger, group, button id).
     extra_keys: Vec<(u64, String, String)>,
     /// The player's own buttons held now, by their name in the layout.
@@ -832,6 +835,46 @@ impl crate::game::ClientGame<'_> {
         {
             return true;
         }
+        // The iOS AI panel owns a claimed finger's whole gesture to its release, and
+        // claims the finger that lands on its button or panel.
+        #[cfg(target_os = "ios")]
+        if self.touch.ai_panel_finger == Some(t.id) {
+            if matches!(t.phase, TouchPhase::Ended | TouchPhase::Cancelled) {
+                self.touch.ai_panel_finger = None;
+            }
+            return true;
+        }
+        #[cfg(target_os = "ios")]
+        if self.ai_panel_enabled() {
+            let in_game = matches!(self.client.screen, Screen::Playing | Screen::Paused);
+            if in_game || self.client.ai_panel.open {
+                let [fw, fh] = self.touch_size();
+                let batch = HudBatch::new([fw, fh], self.client.settings.gui_scale_inputs());
+                let gx = t.location.x as f32 / batch.scale;
+                let gy = t.location.y as f32 / batch.scale;
+                let (bx, by, bww, bhh) = Self::ai_panel_button_rect(&batch);
+                let on_button = gx >= bx && gx <= bx + bww && gy >= by && gy <= by + bhh;
+                let on_panel = if self.client.ai_panel.open {
+                    let px = (batch.width - 280.0 - 8.0).max(8.0);
+                    let py = 36.0f32;
+                    let ph = if self.client.ai_panel.collapsed {
+                        44.0
+                    } else {
+                        220.0f32.min((batch.height - 44.0).max(120.0))
+                    };
+                    gx >= px && gx <= px + 280.0 && gy >= py && gy <= py + ph
+                } else {
+                    false
+                };
+                if on_button || on_panel {
+                    if t.phase == TouchPhase::Started {
+                        self.touch.ai_panel_finger = Some(t.id);
+                        let _ = self.ai_panel_click(gx, gy, fw as f32, fh as f32);
+                    }
+                    return true;
+                }
+            }
+        }
         let p = [t.location.x as f32, t.location.y as f32];
         if t.phase == TouchPhase::Started {
             self.client.touch.tap_from = Some(p);
@@ -1253,6 +1296,42 @@ impl crate::game::ClientGame<'_> {
         self.client.touch.wanted = true;
         self.client.touch.keyboard_request = true;
         self.android_keyboard(lp, true);
+    }
+    /// iOS: the same request; the window's keyboard comes up at the next frame. The
+    /// context is the focused field's own report where it needs no turn (the full
+    /// `text_context` walk takes one), else a manual one.
+    #[cfg(target_os = "ios")]
+    pub(super) fn touch_request_keyboard(&mut self) {
+        if self.client.touch.context.is_none() {
+            self.client.touch.context = self.ios_text_context().or(Some("manual"));
+        }
+        self.client.touch.wanted = true;
+        self.client.touch.keyboard_request = true;
+    }
+
+    #[cfg(target_os = "ios")]
+    fn ios_text_context(&mut self) -> Option<&'static str> {
+        if self.dialog_open() {
+            return self.dialog_typing().then_some("dialog");
+        }
+        if self.client.screen == Screen::Chat {
+            Some("chat")
+        } else if self.client.sign_edit.is_some() {
+            Some("sign")
+        } else if matches!(
+            self.client.book,
+            Some(super::books::BookScreen::Edit { .. })
+        ) {
+            Some("book")
+        } else if self.client.command_block_screen.0.is_some() {
+            Some("command")
+        } else if self.client.screen == Screen::Creative
+            && self.client.creative_screen.0.tab().search
+        {
+            Some("creative")
+        } else {
+            None
+        }
     }
 
     #[cfg(target_os = "android")]

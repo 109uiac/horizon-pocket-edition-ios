@@ -349,29 +349,6 @@ impl ClientGame<'_> {
         result
     }
 
-    /// A screen or overlay is open: the mappings hear no presses and are released.
-    pub(in crate::game) fn mod_mappings_screen_open(&self) -> bool {
-        !super::key_codes::gameplay_has_keyboard(
-            self.client.screen,
-            self.client.title.is_some(),
-            self.screen_over_playing(),
-        )
-    }
-
-    /// A key event after handling, by its vanilla name (`key.keyboard.a`).
-    pub(in crate::game) fn native_input_key(
-        &mut self,
-        key: &str,
-        layout_key: Option<&str>,
-        raw_code: u32,
-        action: mod_api::KeyAction,
-        modifiers: u32,
-    ) {
-        // Starling TODO(sunrise-sync): `fire_input_key` (the mod input hooks) has
-        // no Sunrise home yet, so key events are not forwarded to mods here.
-        let _ = (key, layout_key, raw_code, action, modifiers);
-    }
-
     /// A key or mouse button went down or up, by its vanilla name
     /// (`key.keyboard.z`, `key.mouse.left`): keys on any screen, mouse buttons
     /// while playing. Repeats are left out.
